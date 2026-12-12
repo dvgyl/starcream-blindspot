@@ -1,0 +1,26 @@
+{
+  "name": "starcream-blindspot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Exact-integer proof checker for published scientific numbers (Blind Spot 2026).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "node src/cli/verify.ts",
+    "parity": "node scripts/parity.mjs",
+    "scan": "node scripts/scan_private_paths.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
