@@ -11,7 +11,8 @@ import { sha256Hex } from "../exact/digest.ts";
 import type { VerificationResult } from "../evidence/result.ts";
 import type { ExactSettings } from "../evidence/schema.ts";
 import { snapshotDigest } from "./protocol.ts";
-import type { TamperRequest, VerifyRequest, VerifyResponse, VerifySource } from "./protocol.ts";
+import type { FlowDiagram } from "./diagram.ts";
+import type { EngineReport, TamperRequest, VerifyRequest, VerifyResponse, VerifySource } from "./protocol.ts";
 
 export interface WorkerLike {
   postMessage(message: VerifyRequest): void;
@@ -30,6 +31,8 @@ export type VerdictState =
       readonly result: VerificationResult;
       readonly document: string | undefined;
       readonly elapsedMs: number;
+      readonly engines: EngineReport | undefined;
+      readonly diagram: FlowDiagram | undefined;
     }
   | { readonly status: "failed"; readonly sequence: number; readonly digest: string; readonly reason: string };
 
@@ -112,6 +115,8 @@ export class VerifyClient {
       result: response.result,
       document: response.document,
       elapsedMs: response.elapsedMs,
+      engines: response.engines,
+      diagram: response.diagram,
     });
   }
 

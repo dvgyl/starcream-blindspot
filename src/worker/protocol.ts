@@ -14,8 +14,9 @@ import type { Manifest } from "../evidence/manifest.ts";
 import { unreadableResult } from "../evidence/result.ts";
 import type { VerificationResult } from "../evidence/result.ts";
 import { ADAPTER_VERSION } from "../evidence/schema.ts";
-import type { ExactSettings, ImmutableEvidence } from "../evidence/schema.ts";
+import type { ExactSettings, ImmutableEvidence, Verdict } from "../evidence/schema.ts";
 import { loadRecipe } from "../adapters/recipes.ts";
+import type { FlowDiagram } from "./diagram.ts";
 import type { RecipeName } from "../adapters/recipes.ts";
 
 export type VerifySource =
@@ -36,7 +37,23 @@ export interface VerifyRequest {
   readonly tamper?: TamperRequest;
 }
 
+export interface EngineReport {
+  readonly consensus: "matched" | "mismatch" | "ts-only";
+  readonly tsMs: number;
+  readonly tsDigest: string;
+  readonly tsVerdict: Verdict;
+  readonly wasmMs?: number;
+  readonly wasmBytes?: number;
+  readonly wasmDigest?: string;
+  readonly wasmVerdict?: Verdict;
+  readonly wasmValues?: Readonly<Record<string, string>>;
+  readonly message?: string;
+}
+
 export interface VerifyResponse {
+  /** Absent if loading or schema validation rejected the evidence. */
+  readonly engines?: EngineReport;
+  readonly diagram?: FlowDiagram;
   readonly sequence: number;
   readonly digest: string;
   readonly result: VerificationResult;
@@ -49,11 +66,11 @@ export function loadSource(source: VerifySource, manifest: Manifest = SITE_MANIF
   return source.type === "document" ? loadEvidenceDocument(source.bytes, manifest).evidence : loadRecipe(source.recipe, source.files, manifest);
 }
 
-/** Load, optionally tamper, and verify. Never throws for bad input. */
-export function runRequest(
+/** Both engines receive the same lossless input, including any proof edit. */
+export function prepareRequest(
   request: Pick<VerifyRequest, "source" | "settings" | "tamper">,
   manifest: Manifest = SITE_MANIFEST,
-): { readonly result: VerificationResult; readonly document: string | undefined } {
+): { evidence: ImmutableEvidence } | { error: VerificationResult } {
   let evidence: ImmutableEvidence;
   try {
     evidence = loadSource(request.source, manifest);
@@ -61,9 +78,20 @@ export function runRequest(
       evidence = tamperEvidence(evidence, { path: request.tamper.path, delta: parseCanonicalInteger(request.tamper.delta, "tamper.delta") });
     }
   } catch (error) {
-    if (error instanceof ExactError) return { result: unreadableResult(error.message, error.code), document: undefined };
-    return { result: unreadableResult(`unexpected error: ${String(error)}`, "internal-error"), document: undefined };
+    if (error instanceof ExactError) return { error: unreadableResult(error.message, error.code) };
+    return { error: unreadableResult(`unexpected error: ${String(error)}`, "internal-error") };
   }
+  return { evidence };
+}
+
+/** Load, optionally tamper, and verify. Never throws for bad input. */
+export function runRequest(
+  request: Pick<VerifyRequest, "source" | "settings" | "tamper">,
+  manifest: Manifest = SITE_MANIFEST,
+): { readonly result: VerificationResult; readonly document: string | undefined } {
+  const prepared = prepareRequest(request, manifest);
+  if ("error" in prepared) return { result: prepared.error, document: undefined };
+  const { evidence } = prepared;
   const result = verify(evidence, request.settings);
   return { result, document: exportEvidenceDocument(evidence, result) };
 }

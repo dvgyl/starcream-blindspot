@@ -169,6 +169,21 @@ describe("app store", () => {
     expect(imported?.comparison).toEqual({ claimedVerdict: undefined, verdictMatches: false, differingValues: [] });
   });
 
+  it("clears an imported comparison on the next input and ignores a late import", async () => {
+    const { store, settle } = setup({ files });
+    store.importProof("old.json", new TextEncoder().encode(fixtureText("lens-fit.json")));
+    expect(store.verdictLabel()).toBe("Checking…");
+    store.useExampleTables("galton");
+    await settle();
+    expect(store.getState().imported).toBeUndefined();
+    expect(done(store).values.unmatched_fraction).toBe("57/464");
+    store.importProof("new.json", new TextEncoder().encode(fixtureText("lens-fit.json")));
+    await settle();
+    expect(store.getState().imported?.comparison).toBeDefined();
+    store.useExampleTables("pulsar");
+    expect(store.getState().imported).toBeUndefined();
+  });
+
   it("an exported proof re-imports with the same verdict and values", async () => {
     const { store, settle } = setup({ files });
     store.selectChamber("qcd");

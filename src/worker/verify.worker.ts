@@ -1,8 +1,5 @@
-/**
- * Web Worker entry. It runs the same runRequest() as the Node CLI and echoes
- * the request's sequence and digest, so the client can drop stale replies.
- */
-import { runRequest } from "./protocol.ts";
+import { runDual } from "./consensus.ts";
+import { loadNative } from "./native.ts";
 import type { VerifyRequest, VerifyResponse } from "./protocol.ts";
 
 interface WorkerScope {
@@ -11,11 +8,11 @@ interface WorkerScope {
 }
 
 const scope = self as unknown as WorkerScope;
+const engine = loadNative().catch((reason: unknown) => reason instanceof Error ? reason : new Error("Cannot start the Rust verifier."));
 
-scope.onmessage = (event) => {
-  const { sequence, digest, source, settings, tamper } = event.data;
-  const start = performance.now();
-  const { result, document } = runRequest(tamper === undefined ? { source, settings } : { source, settings, tamper });
-  const elapsedMs = performance.now() - start;
-  scope.postMessage(document === undefined ? { sequence, digest, result, elapsedMs } : { sequence, digest, result, document, elapsedMs });
+scope.onmessage = ({ data }) => {
+  void runDual(data, engine).then((response) => scope.postMessage(response)).catch((error: unknown) => {
+    // Convert asynchronous failures into the client's normal worker error path.
+    setTimeout(() => { throw error; });
+  });
 };

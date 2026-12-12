@@ -61,6 +61,11 @@ function renderStatus(s: AppState): void {
     const v = s.verdicts[slot];
     const headline = v?.status === "done" ? ` — ${v.result.headline} · ${v.elapsedMs.toFixed(0)} ms` : "";
     lines.push(`${SLOT_ROLES[s.chamber][slot] ?? slot}: ${label}${headline}`);
+    if (v?.status === "done" && v.engines) {
+      const e = v.engines;
+      const native = e.wasmMs === undefined ? e.message : "Rust WASM " + e.wasmMs.toFixed(2) + " ms";
+      lines.push(["TS BigInt " + e.tsMs.toFixed(2) + " ms", native, e.consensus].join(" · "));
+    }
     const meta = store.metadata(slot);
     if (meta !== undefined) lines.push(`  ${meta}`);
   }

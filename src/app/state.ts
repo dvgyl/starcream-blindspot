@@ -227,11 +227,14 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
   let state: AppState = { ...INITIAL_STATE, ...options.initial };
   const listeners = new Set<(s: AppState) => void>();
   const clients = new Map<SlotName, SlotClient>();
+  const tableViews = new WeakMap<Uint8Array, TablesView>();
   const views = new WeakMap<Uint8Array, Map<(bytes: Uint8Array) => ChamberView, ChamberView | null>>();
   let importClient: SlotClient | undefined;
-  let pendingImport: { sequence: number; name: string; bytes: Uint8Array; claimed: ReturnType<typeof loadEvidenceDocument>["claimed"] } | undefined;
+  let pendingImport: { sequence: number | undefined; name: string; bytes: Uint8Array; claimed: ReturnType<typeof loadEvidenceDocument>["claimed"] } | undefined;
 
+  let batching = false;
   const emit = (): void => {
+    if (batching) return;
     for (const l of listeners) l(state);
   };
 
@@ -240,11 +243,16 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
     if (importClient !== undefined) return importClient;
     importClient = options.clientFactory();
     importClient.subscribe((v) => {
+      if (v.status === "checking" && state.imported !== undefined) {
+        state = { ...state, verdicts: { primary: v } };
+        emit();
+        return;
+      }
       const p = pendingImport;
-      if (p === undefined || v.sequence !== p.sequence || (v.status !== "done" && v.status !== "failed")) return;
+      if (p === undefined || (p.sequence !== undefined && v.sequence !== p.sequence) || (v.status !== "done" && v.status !== "failed")) return;
       pendingImport = undefined;
       const comparison = v.status === "done" ? compareClaims(p.claimed, v.result) : undefined;
-      state = { ...state, imported: { name: p.name, bytes: p.bytes, comparison }, verdicts: { ...state.verdicts, primary: v } };
+      state = { ...state, imported: { name: p.name, bytes: p.bytes, comparison }, verdicts: { primary: v } };
       emit();
     });
     return importClient;
@@ -266,13 +274,18 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
   /** Clear every verdict at once, then submit the requests for the new state. */
   const refresh = (next: AppState): void => {
     pendingImport = undefined;
-    state = { ...next, verdicts: {}, tampered: next.tampered && tamperAvailable(next) };
-    for (const c of clients.values()) c.clear();
-    emit();
-    const requests = slotRequests(state);
-    for (const slot of Object.keys(requests) as SlotName[]) {
-      const r = requests[slot];
-      if (r !== undefined) clientFor(slot).submit(r.source, {}, r.tamper);
+    batching = true;
+    try {
+      for (const c of clients.values()) c.clear();
+      state = { ...next, imported: undefined, verdicts: {}, tampered: next.tampered && tamperAvailable(next) };
+      const requests = slotRequests(state);
+      for (const slot of Object.keys(requests) as SlotName[]) {
+        const r = requests[slot];
+        if (r !== undefined) clientFor(slot).submit(r.source, {}, r.tamper);
+      }
+    } finally {
+      batching = false;
+      emit();
     }
   };
 
@@ -337,11 +350,17 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
       } catch {
         claimed = undefined; // the worker reports why the file cannot be read
       }
-      for (const c of clients.values()) c.clear();
-      state = { ...state, imported: { name, bytes, comparison: undefined }, verdicts: {} };
-      emit();
-      const sequence = ensureImportClient().submit({ type: "document", bytes }, {});
-      pendingImport = { sequence, name, bytes, claimed };
+      batching = true;
+      try {
+        for (const c of clients.values()) c.clear();
+        state = { ...state, tampered: false, imported: { name, bytes, comparison: undefined }, verdicts: {} };
+        const pending = { sequence: undefined as number | undefined, name, bytes, claimed };
+        pendingImport = pending;
+        pending.sequence = ensureImportClient().submit({ type: "document", bytes }, {});
+      } finally {
+        batching = false;
+        emit();
+      }
     },
     exportProof(slot = "primary") {
       const v = verdictOf(slot);
@@ -361,7 +380,10 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
     view(chamber = state.chamber) {
       if (chamber !== "tables") return pinnedView(VIEW_FILES[chamber].file, VIEW_FILES[chamber].parse);
       const u = state.userTables;
-      if (u.status === "loaded") return userTablesView(u.document, u.name);
+      if (u.status === "loaded") {
+        if (!tableViews.has(u.document)) tableViews.set(u.document, userTablesView(u.document, u.name));
+        return tableViews.get(u.document);
+      }
       if (u.status === "error") return undefined;
       return state.tablesExample === "galton" ? pinnedView("event-non-astro-example", tablePairView) : pinnedView(VIEW_FILES.pulsar.file, pulsarTablesView);
     },

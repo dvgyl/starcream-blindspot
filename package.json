@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "verify": "node --disable-warning=ExperimentalWarning src/cli/verify.ts",
     "parity": "node scripts/parity.mjs",
-    "scan": "node scripts/scan_private_paths.mjs"
+    "scan": "node scripts/scan_private_paths.mjs",
+    "build:wasm": "node scripts/build-wasm.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
