@@ -1,44 +1,75 @@
-# Verification Scope and Scientific Boundaries
+# What Starcream checks
 
-Every number in Starcream carries an explicit scope statement describing what the browser verifies live, what runs offline in Python or C++, and what the math does and does not establish. An arithmetic check proves consistency or a bound under a stated model. It never proves that the underlying physical model or instrument calibration is true, and a deterministic bound is not a statistical significance level.
+A proof file records a calculation and its assumptions. The browser can check the arithmetic. That check cannot establish that an instrument was calibrated correctly or that a physical model describes nature.
 
-## 1. What Each Chamber Verifies
+## Live checks and stored results
 
-### Chamber 1 — PSR J0740+6620 Mass Tables
-- **Verified live in the browser:** Exact-integer closed-cell optimal transport and Hall-cut verification across all 500 `M1` nodes for the official released tables (`≥ 4.1623859519%` unmatched), Step 1 keeping the dropped top bin (`≥ 0.7207405137%`), Step 2 using mass-conserving transfer (`0.0000000000%`), the common-mixture floor across arbitrary timing-model weightings (`≥ 3.6250014050%`, attained by `DMX3.0` alone), and the isolated Hall-cut tamper check.
-- **Attribution and chronology:** The 16 September 2019 press release *"Most Massive Neutron Star Ever Detected, Almost Too Massive to Exist"* was issued by the Green Bank Observatory for Cromartie et al. (`2.14 M☉`, *Nature Astronomy*). Zenodo record `4773599` (`2.08 M☉`) is the separate May 2021 follow-up release by Fonseca et al. (*ApJL*, CC BY 4.0).
-- **Scientific boundaries:** The public archives establish the two-step regridding mechanism to below `8 × 10⁻¹⁴` in total variation (`7.58 × 10⁻¹⁴` on the model average), but they cannot uniquely identify the production code or author intent. The table discrepancy gives no evidence that the published pulsar mass is wrong, and the `pdf_M1` closed-cell mass above `2.08 M☉` (`49.74%–50.65%`) crosses 50%.
+TypeScript BigInt and Rust WebAssembly (WASM) use exact integers. They share the input reader. Each engine computes its own result for the five observatory checks. The worker compares the complete canonical output, including the verdict and exact values. The workbench reports the time for each engine after input preparation. These times exclude file loading and drawing.
 
-### Chamber 2 — Canonical Dark Energy Against DESI DR2
-- **Verified live in the browser:** `BigInt` interval branch-and-bound (`10³⁶` fixed scale) over the nuisance space `(ω_b, ω_c, θ*, Σm_ν ∈ [0.06, 0.30] eV)` using SHA-256-pinned physics constants for all four catalogues (DESI DR2 + CMB alone, plus Pantheon+, DES-Dovekie, and Union3.1).
-- **Verified offline:** Full distance-likelihood replay from raw public files runs in Python (`admit.py`), independently cross-checked with `scipy.integrate.quad` to `< 4 × 10⁻⁸` in `χ²` and exact CAMB 2.0.5 (`≤ 0.0026` grid interpolation difference).
-- **Scientific boundaries:**
-  - The comparison is strictly against the best two-parameter `CPL (w0–wa)` fit, not against arbitrary unconstrained crossing histories (an unrestricted crossing history reaches `χ² = 1395.58` on Pantheon+).
-  - On Pantheon+, the explicit canonical witness (`1412.3117`) beats the best CPL fit found (`1412.6359`) by `Δχ² = −0.324`, while the certified interval lower bound is `−0.447`, leaving the sign against an uncertified global CPL minimum open.
-  - The optimal canonical witnesses are extremal non-phantom histories (`−1 < w < 1, V > 0`) with sharp transitions (`~2 × 10⁻⁶` in `ln(1+z)`) aligned with DESI effective redshifts (`z = 0.510` and `z = 0.295`), not physically smooth slow-roll potentials.
-  - All differences are raw `χ²` comparisons without degrees-of-freedom penalties, so no `σ` level or `p`-value follows. Pantheon+, DES-Dovekie, and Union3.1 share supernovae and cannot be combined. The canonical witnesses give `H0 = 65.6–68.0 km/s/Mpc` and do not ease the Hubble tension.
+**Matched** can appear beside **Check failed**. This means both engines found the same error. The Brass Proof Wheel changes one stored integer by one unit. The loupe displays the claimed and computed values. Restoring the digit repeats the check.
 
-### Chamber 3 — Dense-Matter Sound-Speed Bracket
-- **Verified live in the browser:** Exact-integer consistency of the stored brackets (`[1.584125910098, 1.588]` fixed soft crust and `[1.62278007155, 1.638]` variable outer layers), width reductions (`66.62%` and `86.95%`), chiral-EFT band exit, mass and tidal enclosures, cover continuity, and interval counts (`26,375` core intervals and `74` mass intervals).
-- **Verified offline:** The `2⁻²⁵⁶` interval TOV+Love ODE enclosures and upper-bound partition proofs ran offline in Python and C++, cross-checked against an independent SciPy `DOP853` integrator and numerical counterexample search.
-- **Scientific boundaries:** Both brackets are conditional mathematical intervals under the stated Koehn et al. chiral-EFT band, `c_s² ≤ 1/3` above `n⋆`, `M ≥ 2.08 M☉`, and `Λ₁.₄ ≤ 580`, with no observational confidence level. The variable-outer-layer lower example (`1.62278 n_sat`) is a mathematical feasibility point permitted by those assumptions rather than a physical iron-crust neutron star, because it has a finite self-bound surface density (`ε = 159.462 MeV/fm³` at `P = 0`, roughly `937 MeV/baryon`). Displayed EOS curves and radial profiles are visualization samples, not proof inputs.
+A difference between the engines, a damaged module or a WASM trap blocks proof export. If the browser lacks WebAssembly, the workbench identifies the TypeScript result with **TS only**. The same label applies to proof types outside the five Rust checks.
 
-### Chamber 4 — Check Your Own Tables
-- **Verified live in the browser:** Exact closed-cell optimal transport and Hall-cut certification on any user-loaded CSV or JSON pair (up to 2 MiB) or the built-in Galton (1886) and pulsar examples. Files stay strictly on the user's device.
-- **Scientific boundaries:** The check computes the exact minimum incompatible weight under closed midpoint cells for the weights as supplied. It is a deterministic accounting bound, not a statistical hypothesis test.
+The site checks the byte length and SHA-256 digest of each bundled record. This detects changes relative to the published digest. A person who changes a witness and the bounds that describe it can still make the arithmetic agree. An imported file has no automatic claim to the origin of a bundled record. The workbench recomputes the result before it compares the saved claim.
 
-## 2. Tamper Testing and Trust Boundaries
+The Star-Map Atlas, shutter settings, glass fracture and star surfaces illustrate the checks. They supply no evidence. Journey uses the same worker for the practice tables. Flat view preserves the verdict and its limits.
 
-Starcream separates two independent integrity checks:
+## Pulsar mass tables
 
-- **Input integrity (SHA-256 manifest):** Every bundled event file in `public/evidence/event/` is pinned by byte length and SHA-256 digest in `src/evidence/event-pins.ts`. Modifying a single byte causes the loader to reject the file before decoding.
-- **Arithmetic integrity ("Change this proof digit"):** Editing a stored proof integer by 1 unit causes the exact-integer check to fail by exactly 1 unit. Imported proofs are always recomputed from scratch; any verdict, origin, or scope string embedded in an imported file is ignored.
+The 2019 Green Bank Observatory announcement concerned the 2.14 M☉ measurement by Cromartie and colleagues. Starcream uses the later 2.08 M☉ release by Fonseca and colleagues, [Zenodo 4773599](https://zenodo.org/records/4773599).
 
-As displayed in the interface under *What this check cannot catch*:
+The browser checks all 500 mass bins. Each value can move to either edge of its midpoint cell. A group of bins has more weight than all the cells it can reach. This excess gives a lower bound on unmatched weight, called a Hall cut.
 
-> Someone who edits both a witness and its stored bounds can pass the arithmetic check alone; our pinned SHA-256 manifest catches altered files. Neither check proves that the underlying physics model or instrument calibration is true.
+| Mass table | Unmatched weight |
+|---|---:|
+| Released tables | ≥ 4.1623859519% |
+| Highest occupied bin restored in each row | ≥ 0.7207405137% |
+| Transfer that also preserves weight | 0% |
+| Minimum over common mixtures of three timing models | ≥ 3.6250014050% |
 
-## 3. Clean-Room and Blinding Boundary
+DMX3.0 alone reaches the common minimum. The reconstruction averages Jacobian-weighted heights in each M1 bin. It then omits the highest occupied M1 bin in each M2 row. The resulting distributions differ from the releases by less than 8 × 10⁻¹⁴ in total variation. The archives cannot identify the production code or its authors’ intent.
 
-- Held-out JWST lens datasets (`PRIMER F410M` and `S07` / `COSJ100041+022807`) remain strictly sealed and are neither opened nor included anywhere in this repository.
-- This repository contains only the clean-room TypeScript verification engine, independent Python parity verifier, tests, documentation, and four curated event JSON records. Pre-event code and research archives live in the separate research repository and are not copied here.
+The weights describe a posterior distribution. The discrepancy gives no evidence against the published mass. The allowed weight above 2.08 M☉ in `pdf_M1` ranges from 49.74% to 50.65%.
+
+## Dark energy
+
+The browser uses stored physics constants and exact intervals at scale 10³⁶. It bounds the effect of the nuisance parameters ω_b, ω_c, θ* and Σm_ν. These quantities affect the fit. The original Python program `admit.py` also recomputes the distances from the source data.
+
+The comparison uses the best Chevallier–Polarski–Linder (CPL) fit. The difference Δχ² is the canonical score minus the CPL score. A lower score means a closer fit. The original browser certificate gives lower bounds of 5.781887 for BAO plus the cosmic microwave background, 0.992544 for DES-Dovekie and 1.434565 for Union3.1. BAO means baryon acoustic oscillations.
+
+For Pantheon+, the original example scored 0.324236 below the best CPL fit found. The original lower bound of −0.446990 alone leaves the sign open. A separate offline calculation bounds the global CPL fit for w₀ ∈ [−3, 1] and wₐ ∈ [−8, 4]. The browser verifies the digest of this additional record. It does not repeat the global optimization.
+
+| Pantheon+ slope cap in reduced Planck units | Offline result for Δχ² |
+|---|---:|
+| None | ≤ −0.159798 |
+| λ ≤ 2 | ≥ +1.864994 |
+| λ ≤ 1 | ≥ +2.646034 |
+
+The uncapped result follows from the CPL lower bound and the upper bound for one canonical field. Their difference is `1412.471918 − 1412.312120 = 0.159798`. The dial shows +2.01 and +2.78 for the two caps. These reference values lie inside the certified intervals.
+
+The reversal holds for a distance surrogate. This model samples BAO at one effective redshift per bin. The uncapped examples are extremal non-phantom histories with sharp transitions. One short episode ends at exactly `z = 0.295`, inside a survey bin. DESI averages over a finite redshift range. The calculation does not establish the same reversal for that estimator.
+
+The surrogate uses a trilinear ruler grid and a fixed early cosmic microwave background Gaussian constraint. The ruler grid assumes standard physics before recombination. The slope proof limits the scalar density ratio to 10⁻⁷ at recombination. That condition alone gives no such limit at earlier times.
+
+The [independent computational audit](https://github.com/dvgyl/starcream/blob/ca4784a3b4077e00c2918fa8b13d08c555e9ede0/research/2026-12-12-cosmo-theorem/OPUS_AUDIT.md) confirmed the slope bounds with these caveats and confirmed the global CPL bounds. The audit did not include external peer review. These results give no statistical significance level or p-value. The three supernova catalogues share objects. Combining their rows would count some supernovae more than once. The fields give H₀ values of 65.6–68.0 km/s/Mpc and do not resolve the Hubble tension.
+
+## Dense matter
+
+The conditional bracket bounds the largest matching density n⋆. The model follows the Koehn et al. chiral effective field theory band from 1.1 n_sat to n⋆. Above n⋆, the squared sound speed satisfies cₛ² ≤ 1/3. The model also requires M ≥ 2.08 M☉ and Λ₁.₄ ≤ 580.
+
+| Outer layers | Stored n⋆ / n_sat | Reduction in bracket width |
+|---|---|---:|
+| Fixed soft crust | [1.584125910098, 1.588] | 66.62% |
+| Variable layers | [1.62278007155, 1.638] | 86.95% |
+
+Here n_sat is nuclear saturation density. The lower endpoints describe feasible examples. The upper endpoints bound the supremum. Neither bracket has an observational confidence level.
+
+The browser checks the stored bounds, pressure band exit, mass and tidal enclosures, cover continuity and interval counts. The offline Python and C++ calculations used 256-bit interval arithmetic for the stellar structure and tidal equations. They covered 26,375 core intervals and 74 mass intervals. The cutaway and calipers use display samples.
+
+The variable-layer example has a self-bound surface. Its energy density is 159.462 MeV/fm³ at zero pressure, about 937 MeV per baryon. This establishes feasibility under the assumptions. It does not describe a realistic iron crust.
+
+## Your tables
+
+The browser checks the supplied weights on one increasing grid. Each column must have a positive total. The result gives the smallest share that cannot match under the closed-cell rule. It has no statistical confidence level. Galton’s 1886 table gives 57/464. The same calculation checks each move in the weight puzzles.
+
+Local files stay on the device. Journey saves completion flags in browser storage. The held-out lens data remain sealed and outside this repository.

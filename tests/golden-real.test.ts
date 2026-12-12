@@ -7,14 +7,19 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RECIPES } from "../src/adapters/recipes.ts";
 import type { RecipeName } from "../src/adapters/recipes.ts";
-import { DECLARED_MANIFEST, findByName } from "../src/evidence/manifest.ts";
+import { findByName, SITE_MANIFEST } from "../src/evidence/manifest.ts";
 import { runRequest } from "../src/worker/protocol.ts";
+import { ROOT } from "./helpers.ts";
 
 const dir = process.env.STARCREAM_EVIDENCE_DIR;
 
 function run(recipe: RecipeName, options: { tamper?: boolean; assumptions?: Record<string, string> } = {}) {
   const files: Record<string, Uint8Array> = {};
-  for (const name of RECIPES[recipe].files) files[name] = new Uint8Array(readFileSync(join(dir!, basename(findByName(DECLARED_MANIFEST, name)!.path))));
+  for (const name of RECIPES[recipe].files) {
+    const file = findByName(SITE_MANIFEST, name)!;
+    const path = file.origin === "event" ? join(ROOT, "public", file.path) : join(dir!, basename(file.path));
+    files[name] = readFileSync(path);
+  }
   const tamper = options.tamper === true ? (RECIPES[recipe] as { tamper?: { path: readonly (string | number)[]; delta: string } }).tamper : undefined;
   return runRequest({ source: { type: "recipe", recipe, files }, settings: { assumptions: options.assumptions ?? {} }, ...(tamper === undefined ? {} : { tamper }) }).result;
 }

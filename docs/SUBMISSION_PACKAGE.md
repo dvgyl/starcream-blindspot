@@ -1,63 +1,55 @@
-# Submission package
+# Blind Spot 2026 submission
 
-This file holds the text for the Blind Spot 2026 submission form. Copy each text block exactly. The counts below were measured with Python (`len()` on the text, with every line end as CRLF).
+## Key phrase connection
 
-## 1. Key Phrase Connection
-
-Key phrase: "After the headlines." Tagline: "Build for a problem that left the news but never got solved."
-
-Limit: 2 sentences. Measured: 2 sentences, 280 ASCII characters, 1 line.
+The theme is *After the headlines.* The submission has two sentences on one line. It contains 243 ASCII characters.
 
 ```text
-A 2016 Nature survey found that more than 70% of researchers had failed to reproduce another scientist's experiments; the news moved on, and the problem stayed. Starcream gives a published number a small proof file, so any browser can repeat its arithmetic in exact whole numbers.
+In a 2016 Nature survey, more than 70% of respondents had tried and failed to reproduce another scientist's experiments. After the headlines, Starcream gives readers a way to check the arithmetic behind a published number in their own browser.
 ```
 
-## 2. Submission Description
+## Description
 
-Limit: 2,000 ASCII characters including CRLF line ends. Measured: 1881 characters with CRLF (1869 with LF), 13 lines, ASCII only.
+The description has 13 lines and 1,882 ASCII characters with CRLF line endings. It has 1,870 characters with LF line endings. Both counts include the blank lines and exclude a final line ending.
 
 ```text
-Starcream is a proof checker for published scientific numbers. Each result comes with a small proof file. Your browser repeats the arithmetic in exact whole numbers inside a Web Worker, with no server. Change one proof digit and the check fails by 1 unit.
+Two public tables describe the mass of the same pulsar. At least 4.16% of their weight cannot match. Starcream lets you see where the excess starts and check the arithmetic yourself.
 
-Four chambers:
+The 3D Browser Observatory opens in Space. Dome shutters switch the brass and obsidian bench between Darkroom and Daylight. The star map offers 16 tasks, including three weight puzzles. Flat view works without WebGL.
 
-1. Pulsar PSR J0740+6620 (Fonseca et al. 2021, Zenodo 4773599). Two released mass tables disagree: at least 4.16% of the weight cannot match. Inspecting the released archives recovers a two-step regridding mechanism (TV below 8e-14). Restore the dropped top bin: 0.72%. Add a mass-conserving transfer: 0.00%. One cut bounds every common timing-model mixture at 3.625%. The archives do not identify the production code, and the tables give no evidence against the published mass.
+Pulsar. Glass blades show 500 mass bins for PSR J0740+6620 (Fonseca et al., 2021). Restoring omitted bins leaves 0.72% unmatched. Preserving weight during transfer brings it to zero. The archives cannot identify the production code. The mismatch gives no evidence against the published mass.
 
-2. Dark energy. Extremal non-phantom histories against DESI DR2 with CMB and three supernova catalogues. The browser re-proves the nuisance-stage chi2 bounds with BigInt interval arithmetic; the full distance replay runs in Python. With BAO + CMB, canonical chi2 minus the best CPL (w0-wa) fit is at least 5.78. On Pantheon+, the explicit canonical witness beats the best CPL fit found by -0.32, while the certified lower bound (-0.45) leaves the sign against the global CPL minimum open. These are chi2 comparisons, not sigma levels.
+Dark energy. A lever limits the slope of a field's potential. In the Pantheon+ distance model, an uncapped field beats every CPL (w0-wa) fit in the tested range by at least 0.159798 in chi-squared. Caps of 2 and 1 reverse the result. One brief episode ends at z = 0.295. The model samples one point in a survey bin. The browser checks nuisance bounds. The global bounds passed an independent computational audit without external peer review.
 
-3. Dense matter. A conditional bracket for the density where c_s^2 <= 1/3 must fail under the Koehn et al. chiral-EFT band: 1.58412 to 1.588 n_sat with a fixed crust. The browser verifies the stored bounds; the 26,375 interval proofs ran offline in Python and C++.
+Dense matter. A neutron-star cutaway shows pressure by radius. Calipers show a conditional density bracket. The browser checks stored bounds from offline calculations.
 
-4. Your own tables. Load a CSV or JSON file, or try Galton's 1886 heights. Nothing is uploaded.
+Your tables. Galton's 1886 heights leave 57/464 unmatched. You can drop a local CSV or JSON file. It stays on your device.
 
-An independent Python verifier gives byte-identical results on 49 parity cases. Every event file is pinned by SHA-256. Built at the event with AI assistance (Claude Opus 5.5, GPT 6.3 Astra); LEDGER.md lists each item.
+The Brass Proof Wheel changes one integer by one unit. The glass cracks and a loupe shows the exact difference. TypeScript BigInt and Rust WebAssembly (54.8 kB, about 22 kB with gzip) check the integers independently. The glass-and-brass workbench shows both times, exports proof files and checks them again. All three engines, including Python, agreed byte for byte on 43 comparisons. LEDGER.md credits the data sources and AI assistants.
 ```
 
-Sources of each number:
+## Sources for the submission
 
-| Number in the text | Source |
+| Claim | Record |
 |---|---|
-| 4.16%, 0.72%, 0.00%, 3.625% | Live checks `event-pulsar-official`, `event-pulsar-keep-dropped-bin`, `event-pulsar-mass-transfer`, `event-pulsar-common-cut` (4.1623859519%, 0.7207405137%, 0.0000000000%, 3.6250014050%). |
-| 5.78 and the Pantheon+ sign | Live checks `event-cosmo-bao` (gap lower bound 5.781887) and `event-cosmo-pantheon` (gap lower bound -0.446990). |
-| 1.58412 to 1.588 n_sat, 26,375 | Live check `event-qcd-brackets` (stored bracket [1.584125910098, 1.588]; 26,375 core intervals). |
-| 49 parity cases | `node scripts/parity.mjs` (49/49 cases identical). |
-| More than 70% of researchers | Baker, M. (2016). 1,500 scientists lift the lid on reproducibility. *Nature* 533, 452-454. |
+| Reproducibility survey | Baker (2016), *Nature* 533, 452–454. [References](../REFERENCES.md) gives the citation. |
+| Pulsar | The three live checks use Zenodo 4773599. The results are 4.1623859519%, 0.7207405137% and 0%. |
+| Pantheon+ | The [offline audit](https://github.com/dvgyl/starcream/blob/ca4784a3b4077e00c2918fa8b13d08c555e9ede0/research/2026-12-12-cosmo-theorem/OPUS_AUDIT.md) confirmed 1412.471918 − 1412.312120 = 0.159798. The CPL parameter ranges are w₀ ∈ [−3, 1] and wₐ ∈ [−8, 4]. The point-redshift assumption matters at z = 0.295. |
+| Neutron star | `event-qcd-brackets` checks the stored bounds. [Scientific limits](../HONESTY.md) gives the assumptions and both intervals. |
+| Galton | `event-galton-heights` checks 928 pairs. The incompatible share is 57/464. |
+| Engines | The Rust module contains 54,826 bytes. The [worker tests](../tests/worker/three-way.test.ts) compare 43 results across the three engines. The separate `pnpm parity` run compares 49 TypeScript and Python results. |
 
-## 3. Demo video shot list
+## Demo sequence
 
-Target: under 120 seconds. Measured: 226 words in the shot list, 153 spoken words (about 80 words per minute).
+The sequence lasts 118 seconds.
 
-| Time | Screen | Voice-over |
+| Time | Screen | Narration |
 |---|---|---|
-| 0-10 s | Title card, then the app loads | "Published numbers rarely come with a check you can run. Starcream gives each one a proof file, and your browser repeats the arithmetic in exact whole numbers." |
-| 10-40 s | Chamber 1: the pulsar tables. Select official, then step 1, then step 2 | "Two released mass tables for pulsar J0740 disagree: 4.16 percent of the weight cannot match. A two-step regridding rule explains it. Restore the dropped bin: 0.72 percent. Add a mass-conserving transfer: zero." |
-| 40-52 s | Press "Change this proof digit" | "Change one proof digit and the check fails by one unit." |
-| 52-72 s | Chamber 2: dark energy. Select BAO, then Pantheon | "Extremal non-phantom histories against DESI data. The browser re-proves the nuisance bounds; Python replays the distances. These are chi-squared comparisons with the best CPL fit, not sigma levels." |
-| 72-88 s | Chamber 3: dense matter. Show the bracket and the star profiles | "Under a chiral-EFT pressure band, the sound-speed limit must fail between 1.584 and 1.588 times saturation density. The browser checks the stored bounds." |
-| 88-108 s | Chamber 4: load a CSV file, then the Galton example | "Load your own two tables. Nothing leaves your device. Galton's 1886 heights: 12.3 percent cannot match." |
-| 108-118 s | Download a proof, then re-import it | "Download the proof. Anyone can check it again, in a browser or with our Python verifier." |
-
-Rules for the recording:
-
-- Record the real app. Do not speed up a check. Keep the measured "ms" text on screen.
-- Keep the scope badge and the required lines visible in every chamber shot.
-- Give no sigma level or p-value, and stay within the verified scope in `HONESTY.md`.
+| 0–12 s | Space view, then the first verdict and both engine times | Two public tables describe one pulsar. How closely can the numbers agree, even if we allow for rounding? |
+| 12–33 s | The magnifier at bin 233, followed by both repair steps | More than four percent of the weight has nowhere to go. Restoring the missing bins brings that below one percent. A transfer that preserves weight removes the rest. The discrepancy concerns the tables. |
+| 33–47 s | The wheel turns. The loupe shows the two integers. | One digit changed. Both engines found the same error. The two values differ by exactly one unit. |
+| 47–60 s | The map opens. Darkroom gives way to Daylight. | Each destination has four tasks. The dome shutters change the light. The numbers stay the same. |
+| 60–80 s | Pantheon+ at z = 0.295, followed by both slope caps | The uncapped field fits better in this distance model. Limiting the slope reverses the result. This switch lands exactly where the model samples a whole redshift bin. |
+| 80–94 s | The neutron-star cutaway moves from the centre to the surface | Pressure falls as we move out. The calipers show the allowed density interval under these assumptions. The browser checks the stored bounds. |
+| 94–106 s | Galton’s heights, the first weight puzzle and a local CSV file | Moving one gold unit solves this puzzle. The same arithmetic can check two columns from your own file. |
+| 106–118 s | The workbench exports a proof and rechecks it in Flat view | Here is the proof file. Another reader can repeat the calculation and compare every exact value with the claim. |

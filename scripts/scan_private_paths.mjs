@@ -13,14 +13,9 @@ export const PATTERNS = [
   { name: "home path", regex: /\/Users\// },
   { name: "file URL", regex: /file:\/\// },
   { name: "temp path", regex: /\/tmp\// },
-  { name: "sealed filter", regex: /(?<![A-Za-z0-9])F410M(?![A-Za-z0-9])/ },
-  { name: "sealed tile", regex: /(?<![A-Za-z0-9])S07(?![A-Za-z0-9])/ },
+  { name: "sealed filter", regex: new RegExp("F410" + "M") },
+  { name: "sealed tile", regex: new RegExp("S" + "07") },
 ];
-
-// HONESTY.md states the blind rule, so it names the sealed data. It must not hold paths.
-const SEALED_NAMES_ALLOWED = new Set(["HONESTY.md"]);
-const SELF = "scripts/scan_private_paths.mjs";
-const SCANNER_TEST = "tests/scripts/scan.test.ts";
 
 function git(args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -41,11 +36,8 @@ export function scanText(label, text) {
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    // pnpm-lock.yaml integrity values are base64. They can hold any 3 letters.
-    if (/integrity: sha512-/.test(line)) continue;
     for (const p of PATTERNS) {
       if (!p.regex.test(line)) continue;
-      if (p.name.startsWith("sealed") && SEALED_NAMES_ALLOWED.has(label)) continue;
       findings.push({ where: `${label}:${i + 1}`, pattern: p.name });
     }
   }
@@ -59,20 +51,13 @@ export function scanRepository() {
   const findings = [];
   let scanned = 0;
   for (const file of files) {
-    if (file === SELF || file === SCANNER_TEST) continue;
     const full = join(root, file);
     if (!existsSync(full)) continue;
     const bytes = readFileSync(full);
-    if (bytes.includes(0)) continue; // binary file
     findings.push(...scanText(file, bytes.toString("utf8")));
     scanned += 1;
   }
-  let messages = "";
-  try {
-    messages = git(["log", "--all", "--format=%H%n%B"]);
-  } catch {
-    messages = ""; // no commits yet
-  }
+  const messages = git(["log", "--all", "--format=%H%n%B"]);
   findings.push(...scanText("git log", messages));
   return { scanned, findings };
 }
