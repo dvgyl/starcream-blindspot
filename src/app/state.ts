@@ -14,15 +14,13 @@ import { COSMO_CATALOGS, PULSAR_STAGES } from "../adapters/event-records.ts";
 import type { CosmoCatalog, PulsarStage } from "../adapters/event-records.ts";
 import { RECIPES } from "../adapters/recipes.ts";
 import type { RecipeName } from "../adapters/recipes.ts";
-import { userTablesPayload } from "../adapters/user-tables.ts";
-import { canonicalJson, utf8 } from "../exact/digest.ts";
-import { ExactError } from "../exact/errors.ts";
+import { prepareTable } from "./table-file.ts";
+import type { PreparedTable } from "./table-file.ts";
 import { compareClaims, loadEvidenceDocument } from "../evidence/document.ts";
 import type { ReimportComparison } from "../evidence/document.ts";
 import { findByName, SITE_MANIFEST, verifyPinnedBytes } from "../evidence/manifest.ts";
 import type { Manifest } from "../evidence/manifest.ts";
 import { metadataLine, VERDICT_LABELS } from "../evidence/result.ts";
-import { EVIDENCE_SCHEMA } from "../evidence/schema.ts";
 import type { VerdictState } from "../worker/client.ts";
 import type { TamperRequest, VerifySource } from "../worker/protocol.ts";
 import { HONESTY } from "./honesty.ts";
@@ -68,6 +66,7 @@ export const TABLE_EXAMPLES: Readonly<Record<TablesExample, { readonly recipe: R
 
 export type UserTables =
   | { readonly status: "example" }
+  | { readonly status: "reading"; readonly name: string }
   | { readonly status: "loaded"; readonly name: string; readonly document: Uint8Array }
   | { readonly status: "error"; readonly name: string; readonly message: string };
 
@@ -205,6 +204,7 @@ export interface AppStore {
   /** "Change this proof digit". Ignored when the chamber has no tamper. */
   setTampered(on: boolean): void;
   loadFiles(files: Readonly<Record<string, Uint8Array>>): void;
+  readUserFile(file: File): void;
   loadUserTables(name: string, bytes: Uint8Array, format: "csv" | "json", thresholds?: readonly string[]): void;
   useExampleTables(example?: TablesExample): void;
   /** Offline re-verify: check a downloaded proof file. The recomputed verdict replaces the file's claim. */
@@ -311,6 +311,16 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
 
   const verdictOf = (slot: SlotName): VerdictState | undefined => state.verdicts[slot];
 
+  let reader: Worker | undefined;
+  const accept = (table: PreparedTable) => {
+    if (table.status === "loaded") tableViews.set(table.document, table.view);
+    const userTables: UserTables = table.status === "error" ? table : {
+      status: "loaded", name: table.name, document: table.document,
+    };
+    if (state.chamber === "tables" && !state.imported) refresh({ ...state, userTables });
+    else { state = { ...state, userTables }; emit(); }
+  };
+
   const store: AppStore = {
     getState: () => state,
     subscribe(listener) {
@@ -333,14 +343,26 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
     },
     loadFiles: (files) => refresh({ ...state, files: { ...state.files, ...files } }),
     loadUserTables(name, bytes, format, thresholds) {
+      state = { ...state, chamber: "tables", imported: undefined };
+      accept(prepareTable(name, bytes, format, thresholds));
+    },
+    readUserFile(file) {
+      reader?.terminate();
+      const reading = { status: "reading", name: file.name } as const;
+      refresh({ ...state, chamber: "tables", userTables: reading });
+      const finish = (result: PreparedTable) => {
+        worker?.terminate();
+        if (reader === worker) reader = undefined;
+        if (state.userTables === reading) accept(result);
+      };
+      const error = () => finish({ status: "error", name: file.name, message: "Cannot open the table reader." });
+      let worker: Worker | undefined;
       try {
-        const payload = userTablesPayload(bytes, format, thresholds === undefined ? {} : { thresholds });
-        const document = utf8(canonicalJson({ schema: EVIDENCE_SCHEMA, kind: "transport", payload }));
-        refresh({ ...state, chamber: "tables", userTables: { status: "loaded", name, document } });
-      } catch (error) {
-        const message = error instanceof ExactError ? error.message : String(error);
-        refresh({ ...state, chamber: "tables", userTables: { status: "error", name, message } });
-      }
+        reader = worker = new Worker(new URL("../worker/table.worker.ts", import.meta.url), { type: "module" });
+        worker.onmessage = ({ data }: MessageEvent<PreparedTable>) => finish(data);
+        worker.onerror = error;
+        worker.postMessage(file);
+      } catch { error(); }
     },
     useExampleTables: (example) => refresh({ ...state, chamber: "tables", tablesExample: example ?? state.tablesExample, userTables: { status: "example" } }),
     importProof(name, bytes) {
@@ -384,11 +406,12 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
         if (!tableViews.has(u.document)) tableViews.set(u.document, userTablesView(u.document, u.name));
         return tableViews.get(u.document);
       }
-      if (u.status === "error") return undefined;
+      if (u.status !== "example") return undefined;
       return state.tablesExample === "galton" ? pinnedView("event-non-astro-example", tablePairView) : pinnedView(VIEW_FILES.pulsar.file, pulsarTablesView);
     },
     honesty: (chamber = state.chamber) => HONESTY[chamber],
     dispose() {
+      reader?.terminate();
       for (const c of clients.values()) c.dispose();
       importClient?.dispose();
       clients.clear();

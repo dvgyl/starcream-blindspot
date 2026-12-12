@@ -163,7 +163,7 @@ function normalize(w: readonly number[]): number[] {
 const vector = (v: unknown): number[] => normalize(nums(o(v).numerators));
 
 export function midpointCells(x: readonly number[]): { lower: number[]; upper: number[] } {
-  const mids = x.slice(1).map((v, i) => (x[i]! + v) / 2);
+  const mids = x.slice(1).map((v, i) => x[i]! / 2 + v / 2);
   return { lower: [x[0]!, ...mids], upper: [...mids, x[x.length - 1]!] };
 }
 
@@ -335,8 +335,8 @@ export function userTablesView(document: Uint8Array, name: string): TablesView {
     unit: payload.unit === undefined ? "" : s(payload.unit),
     labels: [labels[0]!, labels[1]!],
     x,
-    a: normalize((payload.a as unknown[]).map(fractionToNumber)),
-    b: normalize((payload.b as unknown[]).map(fractionToNumber)),
+    a: relativeWeights(payload.a as unknown[]),
+    b: relativeWeights(payload.b as unknown[]),
     cells: midpointCells(x),
     source: undefined,
     reading: undefined,
@@ -347,4 +347,22 @@ function fractionToNumber(v: unknown): number {
   const text = s(v);
   const slash = text.indexOf("/");
   return slash < 0 ? Number(text) : Number(text.slice(0, slash)) / Number(text.slice(slash + 1));
+}
+
+/** If the original units exceed binary64, move the decimal point in every
+ * weight by the same amount. This affects only the relative drawing heights. */
+function relativeWeights(values: unknown[]): number[] {
+  const direct = values.map(fractionToNumber);
+  const total = direct.reduce((sum, v) => sum + v, 0);
+  if (total > 0 && Number.isFinite(total)) return normalize(direct);
+  const parts = values.map(v => {
+    const [number, power = "0"] = String(v).split(/[Ee]/);
+    const [whole, decimal = ""] = number!.replace(/^[+-]/, "").split(".");
+    const digits = whole! + decimal;
+    const leading = digits.search(/[1-9]/);
+    const exponent = leading < 0 ? -Infinity : Number(power) + whole!.length - leading - 1;
+    return { exponent, coefficient: Number(digits.slice(leading,leading+1) + "." + digits.slice(leading+1,leading+16)) };
+  });
+  const peak = Math.max(...parts.map(p => p.exponent));
+  return normalize(parts.map(p => p.exponent === -Infinity ? 0 : p.coefficient * 10 ** (p.exponent-peak)));
 }

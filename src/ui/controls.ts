@@ -1,7 +1,8 @@
+import { provisional } from "../app/observations.ts";
 import { COSMO_CATALOGS, PULSAR_STAGES } from "../app/state.ts";
 import type { AppStore } from "../app/state.ts";
 import type { FrameInput, Instrument } from "../app/instrument.ts";
-import { el, label, text, titles } from "./presentation.ts";
+import { el, label } from "./presentation.ts";
 
 export interface PanelActions {
   set(change: Partial<Instrument>): void;
@@ -17,7 +18,7 @@ export function advance(store: AppStore, input: FrameInput, actions: PanelAction
   const cycle = <T>(list: readonly T[], value: T) => list[(list.indexOf(value) + list.length + direction) % list.length]!;
   switch (input.app.chamber) {
     case "pulsar": store.setPulsarStage(cycle(PULSAR_STAGES, input.app.pulsarStage)); break;
-    case "cosmology": actions.set({ slope: cycle(slopes, input.instrument.slope) }); break;
+    case "cosmology": if (input.observations) actions.set({ slope: cycle(slopes, input.instrument.slope) }); break;
     case "qcd": actions.set({ star: input.instrument.star === "heavy" ? "star14" : "heavy" }); break;
     case "tables": store.useExampleTables(input.app.tablesExample === "galton" ? "pulsar" : "galton"); break;
   }
@@ -38,44 +39,6 @@ function options(name: string, labels: string[], selected: number, select: (inde
   return box;
 }
 
-function sentence(before: string, main: string, after: string) {
-  const line = el("discovery");
-  if (line.textContent !== before + main + after) line.replaceChildren(before, label("strong", main), after);
-}
-
-export function headline({ app, view }: FrameInput) {
-  text(el("title"), titles[app.chamber]);
-  const v = app.verdicts.primary;
-  const result = v?.status === "done" && !app.imported && v.engines?.consensus !== "mismatch" ? v.result : undefined;
-  switch (app.chamber) {
-    case "pulsar": {
-      text(el("kicker"), "PSR J0740+6620 · 500 bins");
-      const amount = result?.display.unmatched_percent_lower;
-      if (amount === undefined) sentence("", "How much weight can the two mass tables share?", "");
-      else if (result?.verdict === "fits") sentence("", "All the weight can match", " when the transfer preserves each bin’s weight.");
-      else sentence("At least ", amount + "%", " of the weight cannot match, even when values can move inside their cells.");
-      break;
-    }
-    case "cosmology":
-      text(el("kicker"), "DESI DR2 · " + catalogNames[app.cosmoCatalog]);
-      sentence("Does a limit on the slope of the potential ", "change which model fits better", "?");
-      break;
-    case "qcd":
-      text(el("kicker"), "Dense matter · Sound speed");
-      sentence("Where must the ", "sound-speed limit", " fail inside a neutron star?");
-      break;
-    case "tables": {
-      text(el("kicker"), app.userTables.status === "example" ? (app.tablesExample === "galton" ? "Galton · 1886" : "PSR J0740+6620") : "Local data");
-      const amount = result?.display.unmatched_percent_lower;
-      if (amount && view?.chamber === "tables") {
-        if (result?.verdict === "fits") sentence("", "All the weight can match.", "");
-        else sentence("At least ", amount.replace(/^(\d+\.\d\d).*$/, "$1") + "%", " of the weight cannot match between the tables.");
-      } else sentence("Drop a ", "CSV or JSON file", " on the bench to check your own numbers.");
-      break;
-    }
-  }
-}
-
 export function configure(store: AppStore, input: FrameInput, actions: PanelActions) {
   const { app, instrument } = input;
   const box = el("controls");
@@ -83,10 +46,8 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     box.replaceChildren();
-    const title = (name: string) => box.append(label("p", name, "legend"));
     switch (app.chamber) {
       case "pulsar":
-        title("Repair lever");
         box.append(options("Repair lever", repairLabels, 0, (i) => {
           actions.click();
           store.setPulsarStage(PULSAR_STAGES[i]!);
@@ -99,17 +60,17 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
         for (const id of COSMO_CATALOGS) catalog.append(new Option(catalogNames[id], id));
         catalog.onchange = () => { actions.click(); store.setCosmoCatalog(COSMO_CATALOGS[catalog.selectedIndex]!); };
         box.append(catalog);
-        title("Smoothness lever");
+        const scope = label("p", provisional, "provisional");
+        scope.id = "research-status";
+        box.append(scope);
         box.append(options("Smoothness lever", ["∞   No slope cap", "λ ≤ 2", "λ ≤ 1"], 0, (i) => { actions.click(); actions.set({ slope: slopes[i]! }); }));
         break;
       }
       case "qcd":
-        title("Outer layers");
         box.append(options("Outer layers", ["Fixed soft crust", "Variable layers"], 0, (i) => { actions.click(); actions.set({ bracket: i ? "variable" : "fixed" }); }));
         box.append(options("Stellar mass", ["2.08 M☉", "1.4 M☉"], 0, (i) => { actions.click(); actions.set({ star: i ? "star14" : "heavy" }); }, "choices"));
         break;
       case "tables": {
-        title("Example tables");
         box.append(options("Example tables", ["Galton 1886", "PSR J0740+6620"], 0, (i) => { actions.click(); store.useExampleTables(i ? "pulsar" : "galton"); }));
         const file = document.createElement("input");
         file.type = "file";
@@ -128,7 +89,9 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
       check.type = "checkbox";
       check.id = "movement";
       check.onchange = () => { actions.click(); store.setCellMovement(check.checked); };
-      const wrapper = label("label", "Let each value move inside its cell", "checkbox");
+      const wrapper = label("label", "Allow motion inside cells", "checkbox");
+      check.setAttribute("aria-label", "Let each value move inside its cell");
+      wrapper.title = "Let each value move inside its cell";
       wrapper.prepend(check);
       box.append(wrapper);
     }
@@ -144,6 +107,10 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
     : app.userTables.status === "example" ? Number(app.tablesExample === "pulsar") : -1;
   mark(box.querySelector(".lever"), selected);
   mark(box.querySelector(".choices"), Number(instrument.star === "star14"));
-  if (app.chamber === "cosmology") el<HTMLSelectElement>("catalog").value = app.cosmoCatalog;
+  if (app.chamber === "cosmology") {
+    el<HTMLSelectElement>("catalog").value = app.cosmoCatalog;
+    el("research-status").hidden = !input.observations;
+    box.querySelectorAll<HTMLButtonElement>(".lever button").forEach((b,i) => { b.disabled = i > 0 && !input.observations; });
+  }
   if (app.chamber === "tables" || app.chamber === "pulsar") el<HTMLInputElement>("movement").checked = app.cellMovement;
 }

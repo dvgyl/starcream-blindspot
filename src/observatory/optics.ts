@@ -100,9 +100,9 @@ export class Optics {
   readonly studio: ReturnType<typeof studio>;
   readonly #materials = new Set<Material>();
 
-  readonly brass = this.#metal(0xcf9b52, 0.418, 0.51);
-  readonly bright = this.#metal(0xffcc78, 0.366, 0.35);
-  readonly bronze = this.#metal(0x986337, 0.54, 0.33);
+  readonly brass = this.#metal(0xbb8547, 0.438, 0.45);
+  readonly bright = this.#metal(0xe5b065, 0.414, 0.31);
+  readonly bronze = this.#metal(0x84502c, 0.52, 0.32);
   readonly steel = this.#metal(0xa3a9a7, 0.44, 0.39);
   readonly gunmetal = this.#metal(0x424441, 0.5, 0.25);
   readonly lacquer = this.keep(new MeshStandardMaterial({ color: 0x141817, metalness: 0.44, roughness: 0.28 }));
@@ -128,7 +128,7 @@ export class Optics {
   #metal(color: number, roughness: number, anisotropy: number) {
     return this.keep(new MeshPhysicalMaterial({
       color, metalness: 0.92, roughness, anisotropy, normalMap: this.maps.normal,
-      normalScale: new Vector2(0.135, 0.19), roughnessMap: this.maps.finish,
+      normalScale: new Vector2(0.085, 0.132), roughnessMap: this.maps.finish,
     }));
   }
 
@@ -145,7 +145,7 @@ export class Optics {
         "vec3 dust = texture2D(uStone,p*0.46).rgb;",
         "float veins = texture2D(uStone,p*vec2(0.011,0.046) + vec2(0.,0.002*sin(5.*p.x+1.7*p.y))).b;",
         "float fines = texture2D(uStone,p*vec2(1.43,1.65)).b;",
-        "vec3 rock = mix(vec3(0.014,0.016,0.015),vec3(0.39,0.34,0.258),uDay);",
+        "vec3 rock = mix(vec3(0.009,0.014,0.017),vec3(0.39,0.34,0.258),uDay);",
         "diffuseColor.rgb = rock*(0.36+0.56*dust.r+0.47*fines+0.34*veins);",
         "diffuseColor.rgb *= 1. - 0.19*smoothstep(4.,6.,length(p));",
       ].join("\n"));
@@ -157,7 +157,13 @@ export class Optics {
         "float fold = p.x*2.8 + p.y*1.75 + 0.74*sin(p.x*2.1 - p.y*0.6);",
         "float line = length((p-vec2(1.76,1.61))*vec2(1.0,1.56))-1.08+sin(fold)*.019;",
         "float caustic = (0.008/(0.012+abs(line)) + .004/(.011+abs(line+.094)))*smoothstep(.3,.85,sin(fold*2.1));",
-        "outgoingLight *= mix(0.66,1.05+0.48*shade,sun);",
+        "outgoingLight *= mix(0.57,1.05+0.48*shade,sun);",
+        "vec2 rail = max(abs(p) - vec2(3.53,.98), 0.);",
+        "vec2 wheel = max(abs(p-vec2(2.72,2.65)) - vec2(.86,.47), 0.);",
+        "float ao = min(length(rail),length(wheel));",
+        "outgoingLight *= .23+.77*smoothstep(0.,.44,ao);",
+        "float fringe = exp(-pow((p.y-1.08)*2.1,2.))*exp(-abs(p.x)*1.44);",
+        "outgoingLight += vec3(1.,.46,.14)*fringe*(.06+.12*pow(abs(sin(p.x*49.+p.y*2.7)),6.));",
         "outgoingLight += vec3(1.,0.65,0.29)*mask*caustic*(0.36+0.52*uDay);",
         "#include <opaque_fragment>",
       ].join("\n"));

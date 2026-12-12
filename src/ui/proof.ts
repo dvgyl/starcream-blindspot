@@ -1,0 +1,233 @@
+import { field, millionths, OBSERVATIONS, provisional, stellar } from "../app/observations.ts";
+import type { FrameInput } from "../app/instrument.ts";
+import { SLOT_ROLES, SLOTS } from "../app/state.ts";
+import type { AppStore, SlotName } from "../app/state.ts";
+import { canonicalJson } from "../exact/digest.ts";
+import { parityView, VERDICT_LABELS } from "../evidence/result.ts";
+import type { VerdictState } from "../worker/client.ts";
+import { WASM_SHA256 } from "../worker/wasm-pin.ts";
+import { engineStrip, label } from "./presentation.ts";
+
+const limit = "Someone who edits both a witness and its stored bounds can pass the arithmetic check alone; our pinned SHA-256 manifest catches altered files. Neither check proves that the underlying physics model or instrument calibration is true.";
+
+export function action(name: string, run: () => void, className = "") {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.className = className;
+  button.onclick = run;
+  return button;
+}
+
+function link(name: string, url: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.textContent = name;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+function section(name: string, ...rows: (HTMLElement | string)[]) {
+  const panel = label("section", "", "drawer-section");
+  panel.append(label("h3", name), ...rows.map(row => typeof row === "string" ? label("p", row) : row));
+  return panel;
+}
+
+function fold(title: string, ...nodes: HTMLElement[]) {
+  const details = document.createElement("details");
+  details.append(label("summary", title), ...nodes);
+  return details;
+}
+
+export function reading(name: string, value: string) {
+  const row = label("div","","value-row");
+  row.append(label("span",name),label("code",value));
+  return row;
+}
+
+export function engineCard(v: VerdictState | undefined, metadata?: string) {
+  const box = label("section","","engine-card");
+  const strip = label("div","","engine-strip");
+  engineStrip(strip,v);
+  if (v?.status !== "done") {
+    box.append(label("p", v?.status === "failed" ? v.reason : v?.status === "checking" ? "Checking…" : "No result."));
+    return box;
+  }
+  const e = v.engines;
+  const result = label("div", "", "engine-result");
+  result.dataset.verdict = v.result.verdict;
+  result.append(label("strong",VERDICT_LABELS[v.result.verdict]),label("p",v.result.headline));
+  box.append(result,strip);
+  if (e) {
+    if (e.consensus === "matched" && v.result.tampered && v.result.verdict === "check-failed") {
+      box.append(label("p","Both engines detected the one-unit change."));
+    } else if (e.message) box.append(label("p",e.message));
+    const hashes = [reading("TS BigInt",e.tsDigest)];
+    if (e.wasmDigest) hashes.push(reading("Rust WASM",e.wasmDigest),reading("Rust binary",WASM_SHA256));
+    hashes.push(reading("Input",v.result.payloadDigest));
+    if (metadata) hashes.push(label("p",metadata,"drawer-meta"));
+    const title = "Engine details" + (e.wasmBytes ? " · "+e.wasmBytes.toLocaleString("en-US")+" bytes" : "");
+    box.append(fold(title,label("p","The engines compare canonical bytes. The SHA-256 digests identify each result."),...hashes));
+  }
+  if (metadata && !e) box.append(label("p",metadata,"drawer-meta"));
+  return box;
+}
+
+function download(source: string, kind: string) {
+  const a = document.createElement("a");
+  const blob = new Blob([source],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = "starcream-"+kind+".json";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+function research(input: FrameInput): HTMLElement[] {
+  const { view } = input;
+  if (!view) return [];
+  switch (view.chamber) {
+    case "pulsar": {
+      const attribution = view.attribution;
+      const panel = section("The two mass tables",
+        "Blue glass shows the released mass distribution. Gold glass shows the marginal from the two-mass table at the selected repair step.",
+        "Each blade is one bin. A closed cell includes the two midpoints next to its bin. Only cells that touch can exchange weight. The motion switch shows those limits. Both checks always use them.",
+        "At the released cut, bins 233–457 can send weight only to bins 232–458. The excess sets a lower bound on the unmatched weight.",
+        "The minimum for a common mixture of three timing models uses bins 229–457 and 228–458. DMX3.0 attains that minimum.");
+      const sources = section("Source",attribution.creator,link(attribution.title,attribution.source),attribution.license,
+        "The team summed and normalized the tables, reconstructed two transfers and compared the weights. The original archives are unchanged.");
+      return [panel,sources];
+    }
+    case "cosmology": {
+      const { catalog, extra, gate } = field(input)!;
+      const event = section("Original browser certificate",
+        "The live check uses the event constants and bounds the nuisance parameters. A nuisance parameter affects the fit but is outside the question under study.",
+        "Gold shows w against redshift z. Blue shows potential V against the scalar field φ. Each curve uses its own vertical range. The two lights indicate the same history sample.",
+        "The uncapped switch at z = "+gate.toFixed(3)+" has width 2 × 10⁻⁶ in ln(1 + z). The lens shows this switch. With a slope cap, the lens shows the smooth field near the same redshift.");
+      if (catalog.id === "Pantheon") event.append(label("p","The original witness difference is −0.324236 against the best CPL fit found. The original lower bound is −0.446990. It leaves the sign open."));
+      const sources = section("Sources",...view.dataSources.map(s=>link(s.name+" · "+s.citation,s.url)));
+      if (!extra) return [event,sources];
+      const interval = (a: readonly number[]) => "["+a.map(millionths).join(", ")+"]";
+      const batch = section("New offline certificates",provisional,
+        "The dial uses the new records. The browser checks their file digest. It does not replay the new global proofs.",
+        "The model uses a trilinear ruler grid and the specified early Gaussian. The scalar density ratio at recombination is at most 10⁻⁷.",
+        "CPL means the Chevallier–Polarski–Linder model. The search covers w₀ from −3 to 1 and wₐ from −8 to 4. A negative Δχ² favors the canonical field. A positive value favors CPL.",
+        reading("CPL χ²",interval(extra.cpl)),reading("Uncapped witness χ² ≤",millionths(extra.witness)),
+        reading("Witness upper minus CPL upper",millionths(extra.difference)),
+        reading("Uncapped Δχ² ≤",millionths(extra.ceiling)),
+        "The slope caps use reduced Planck units. The light arc marks the stored range. The needle points to a reference inside each capped interval. It does not locate the exact minimum.");
+      for (const cap of [2,1] as const) {
+        batch.append(reading("λ ≤ "+cap+" · χ²",interval(extra[cap].bounds)), reading("λ ≤ "+cap+" · Δχ²",interval(extra[cap].gap)));
+      }
+      if (catalog.id === "Pantheon") batch.append(label("p","The uncapped witness improves on every CPL fit in the box by at least 0.159798. The two capped dial marks are +2.01 and +2.78. The lower bounds are +1.864994 and +2.646034."));
+      batch.append(reading("Supplement SHA-256",OBSERVATIONS.sha256));
+      return [event,batch,sources];
+    }
+    case "qcd": {
+      const { bracket, radius } = stellar(input)!;
+      const panel = section("Conditional bracket",view.statement,view.displayNote,
+        "The left plate shows the chiral effective field theory pressure band and the equation of state. The right plate shows pressure against radius. The cut plane passes through the selected radius on the central axis.",
+        "The color of the section encodes the sampled pressure, energy density and enclosed mass. The surface pattern illustrates the star. Both stars use one kilometre scale.",
+        reading("Selected radius",radius.toFixed(6)+" km"),
+        reading("Previous n* / nₛₐₜ",`[${bracket.previous.lo.toFixed(12)}, ${bracket.previous.hi}]`),
+        reading("Stored n* / nₛₐₜ","["+bracket.bracketText.join(", ")+"]"),
+        reading("Width reduction",bracket.reductionPercent+"%"),
+        ...view.brackets.map(b=>b.caveat),link("Koehn et al. (2024) · Pressure band","https://arxiv.org/abs/2402.04172"));
+      return [panel];
+    }
+    case "tables": {
+      const info = section("The table pair",view.title,view.question,
+        "The blue and gold columns show "+view.labels[0]+" and "+view.labels[1]+". The display normalizes each column. Horizontal positions follow row order.");
+      if (view.reading) info.append(label("p",view.reading));
+      if (view.source) info.append(link(view.source.citation,view.source.url),label("p",view.source.licence));
+      if (input.app.userTables.status === "example" && input.app.tablesExample === "galton") {
+        info.append(label("p","The five children at 61.7 inches have no compatible mid-parent destination. The total unmatched share is 57/464, about 12.28%."));
+        info.append(label("p","Galton multiplied female heights by 1.08 before he made the table. The mid-parent height is the mean of the two parent heights."));
+      }
+      return [info];
+    }
+  }
+}
+
+export function proofPage(host: HTMLElement, store: AppStore, input: FrameInput, slot: SlotName, trace: boolean, select: (slot: SlotName) => void) {
+  const { app,view } = input;
+  const v = app.verdicts[slot];
+  if (app.chamber === "pulsar") {
+    const choices = label("div","","slot-options");
+    const names = { primary: "Transport", detail: "Mixture", fixture: "Stored cut" };
+    for (const id of SLOTS) {
+      const item = action(names[id],()=>select(id));
+      item.setAttribute("aria-pressed",String(id===slot));
+      choices.append(item);
+    }
+    host.append(choices);
+  }
+  if (trace) host.append(label("p",SLOT_ROLES[app.chamber][slot] ?? slot,"drawer-subtitle"));
+  host.append(engineCard(v,store.metadata(slot)));
+  if (v?.status === "done") {
+    const source = store.exportProof(slot);
+    if (source) {
+      const save = action("Download proof",()=>download(source,v.result.kind),"save-proof");
+      save.id = "download-proof";
+      host.append(save);
+    }
+    if (trace) {
+      const steps = label("ol","","trace");
+      for (const entry of v.result.trace) {
+        const item = label("li","","trace-step");
+        item.append(label("strong",(entry.ok ? "✓ " : "⚠ ")+entry.step),label("p",entry.detail));
+        item.dataset.ok = String(entry.ok);
+        steps.append(item);
+      }
+      host.append(section("Arithmetic trace",steps));
+      if (v.engines) {
+        host.append(section("Canonical result",label("pre",canonicalJson(parityView(v.result)))));
+        if (v.engines.wasmValues && v.engines.consensus === "mismatch") {
+          host.append(section("Rust values",label("pre",canonicalJson(v.engines.wasmValues))));
+        }
+      }
+    } else {
+      const values = Object.entries(v.result.values).map(([name,value])=>reading(name,value));
+      host.append(fold("Exact values",...values));
+    }
+  }
+  if (!trace) {
+    const honesty = store.honesty();
+    host.append(fold("Method and sources",section("Scope",honesty.scope),...research(input)));
+    const caveats = new Set(honesty.required);
+    if (view && "caveats" in view) for (const c of view.caveats) caveats.add(typeof c === "string" ? c : c.text);
+    host.append(fold("Limits of the browser check",...[...caveats].map(c=>label("p",c))),
+      fold("What this check cannot catch",label("p",limit)));
+  }
+}
+
+export function sweepPage(host: HTMLElement, input: FrameInput) {
+  if (!input.observations) {
+    host.append(label("p","The pinned sweep record is unavailable."));
+    return;
+  }
+  const { records, m2 } = input.observations.sweep;
+  const full = records.filter(r=>r.status==="PASS").length;
+  const structure = records.filter(r=>r.status==="PASS (structure only)").length;
+  const noGls = m2.filter(m=>m.archive.includes(".noGLS.") && m.enclosure[0]>0).length;
+  const average = m2.find(r=>r.archive.endsWith("6620.ModelAveraged.npz"))!;
+  const share = (average.enclosure[0]/1e10).toFixed(2);
+  const lead = section("The companion mass",
+    "The offline sweep checked the M2 marginal of the two-mass table against the released M2 distribution.",
+    `About ${share}% cannot match in ModelAveraged. All ${noGls} noGLS archives also have unmatched weight.`,
+    "The independent maximum-flow calculation returned the same rational result. The browser checks the summary file digest.",
+    link("Fonseca et al. (2021) · Zenodo 4773599 · CC BY 4.0","https://zenodo.org/records/4773599"));
+  lead.append(label("p","Unmatched share in units of 10⁻¹²"));
+  for (const sample of m2) lead.append(reading(sample.archive.replace("gridPDFs.J0740+6620.","").replace(".npz",""),"["+sample.enclosure.join(", ")+"]"));
+  const list = section("Public releases",
+    `Of ${records.length} records, ${full} passed their full checks. Another ${structure} passed a structure check only. The sweep includes NICER, NANOGrav, GWTC-3 and equation-of-state data.`,
+    "A release without comparable grids has no transport result.");
+  for (const row of records) {
+    const item = label("div","","record-row");
+    item.append(label("strong",row.status),link(String(row.id)+" · "+row.title,"https://zenodo.org/records/"+row.id));
+    list.append(item);
+  }
+  host.append(lead,list,reading("Source SHA-256",input.observations.sha256["sweep_summary.json"]!));
+}

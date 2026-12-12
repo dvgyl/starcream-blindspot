@@ -4,6 +4,7 @@ import {
   ShaderMaterial, SphereGeometry,
 } from "three";
 import type { Group, PerspectiveCamera, WebGLRenderer } from "three";
+import { orbitSky } from "./space.ts";
 import { CHAMBERS } from "../app/state.ts";
 import { finish, randomSequence, surface } from "./optics.ts";
 import type { Optics } from "./optics.ts";
@@ -164,18 +165,23 @@ function bench(parent: Group, o: Optics) {
 export function world(scene: Scene, o: Optics) {
   const parent = group(scene);
   const distant = new Scene();
+  const orbit = orbitSky();
+  const uSpace = { value: 0 };
+  const parallax = { value: new Vector2() };
   const open = dome(group(distant), o);
   const skylight = at(distant, new HemisphereLight(0xa7bacf, 0x786349, 0.46));
   const sunset = at(distant, new DirectionalLight(0xffc178, 0.9), 5, 3, 7);
   const backdrop = new WebGLRenderTarget(512, 288);
   const size = { value: new Vector2(512, 288) };
   const bokeh = o.keep(new ShaderMaterial({
-    uniforms: { image: { value: backdrop.texture }, size, uDay: o.day },
+    uniforms: { image: { value: backdrop.texture }, size, uDay: o.day, uSpace, spaceMap: { value: orbit.sky }, parallax },
     depthWrite: false, depthTest: false,
     vertexShader: "varying vec2 coord; void main(){coord=uv; gl_Position=vec4(position.xy,1.,1.);}",
     fragmentShader: /* glsl */ `
       varying vec2 coord;
-      uniform sampler2D image;
+      uniform sampler2D image,spaceMap;
+      uniform float uSpace;
+      uniform vec2 parallax;
       uniform vec2 size;
       uniform float uDay;
       void main() {
@@ -191,11 +197,15 @@ export function world(scene: Scene, o: Optics) {
         float horizon = smoothstep(.02,.88,uv.y);
         float ray = (uv.x-.84-.32*(uv.y-.74)+uDay*.32)/(1.68-uv.y);
         float beam = exp(-abs(ray)*13.) + .36*exp(-abs(ray+.19)*23.) + .7*exp(-abs(ray-.084)*49.);
-        color *= mix(vec3(.26,.22,.19),vec3(.92,.86,.78),uDay);
-        color += vec3(1.,.58,.23)*((.43 + uDay*.17)*sunlight + .062*beam*horizon);
-        color += vec3(.008,.012,.015)*horizon;
+        color *= mix(vec3(.145,.156,.17),vec3(.92,.86,.78),uDay);
+        color += vec3(1.,.58,.23)*((.62 + uDay*.17)*sunlight + .116*beam*horizon);
+        float slit = pow(max(0.,cos(38.*ray+1.8)),16.)*.45 + pow(max(0.,cos(75.*ray-1.3)),42.)*.25;
+        color += vec3(.86,.45,.17) * beam * slit * horizon * .11;
+        color += vec3(.004,.013,.022)*horizon;
+        color *= 1.-.56*exp(-8.*length((uv-vec2(.61,.63))*vec2(1.7,.84)));
         color *= .38+.62*smoothstep(-.12,.72,uv.y);
-        gl_FragColor = vec4(color,1.);
+        vec3 cosmic = texture2D(spaceMap,uv*.925+.0375+parallax).rgb/.68;
+        gl_FragColor = vec4(mix(color,cosmic*cosmic,uSpace),1.);
         ${finish}
       }`,
   }));
@@ -217,6 +227,8 @@ export function world(scene: Scene, o: Optics) {
   const fill = at(scene, new HemisphereLight(0xbaccda, 0x8f6240, 0.48));
   const warm = new Color(0xffc379);
   const white = new Color(0xffedce);
+  const moon = new Color(0xa0cdfb);
+  const cold = at(scene,new DirectionalLight(0x6aa3fe,0),-7,3,-4);
   const pool = part(parent, new PlaneGeometry(9.8, 5.1), o.glow(0xffb74d, 0.017), 1, 0.007, -0.2);
   pool.rotation.x = -HALF;
   return {
@@ -229,24 +241,31 @@ export function world(scene: Scene, o: Optics) {
       }
       const shadows = renderer.shadowMap.enabled;
       renderer.shadowMap.enabled = false;
+      if (uSpace.value>0) orbit.capture(renderer,camera);
+      parallax.value.set(.026*Math.sin(camera.rotation.y), .024*Math.sin(camera.rotation.x+.38));
       renderer.setRenderTarget(backdrop);
       renderer.render(distant,camera);
       renderer.setRenderTarget(null);
       renderer.shadowMap.enabled = shadows;
     },
-    set(day: number, chamber: string) {
+    set(day: number, chamber: string, space: number) {
+      uSpace.value = space;
+      cold.intensity = 1.51 * space;
       o.day.value = day;
       open(day);
-      scene.environmentIntensity = 0.38 + 0.13 * day;
+      scene.environmentIntensity = 0.29 + 0.18 * day;
       sunset.intensity = 0.48 + 0.75 * day;
       skylight.intensity = 0.43 + 0.55 * day;
       key.position.set(6.5 - day * 10, 5.7 + day * 3.1, -5.3);
-      key.intensity = 2.26 + day * 0.93;
+      key.intensity = 1.98 + day * 1.21;
       key.color.lerpColors(warm, white, day);
-      windowLight.intensity = 0.65 + 0.21 * day;
+      windowLight.intensity = .46 + .4*day - .13*space;
+      windowLight.color.lerpColors(white,moon,space);
+      key.intensity += .63*space;
+      scene.environmentIntensity -= .047*space;
       fill.intensity = 0.28 + 0.35 * day;
       markers.forEach((m, i) => { m.visible = CHAMBERS[i]!.id === chamber; });
     },
-    dispose() { key.shadow.dispose(); backdrop.dispose(); release(distant); },
+    dispose() { orbit.dispose(); key.shadow.dispose(); backdrop.dispose(); release(distant); },
   };
 }

@@ -1,11 +1,14 @@
+import type { Observations } from "./observations.ts";
 import type { AppState, ChamberId, ChamberView } from "./state.ts";
 
 /** Controls that change the drawing without editing the evidence. */
 export interface Instrument {
+  readonly space: boolean;
   readonly daylight: boolean;
   readonly reduced: boolean;
   readonly probe: number;
   readonly common: boolean;
+  readonly inspecting: boolean;
   readonly slope: 0 | 2 | 1;
   readonly bracket: "fixed" | "variable";
   readonly star: "heavy" | "star14";
@@ -14,6 +17,7 @@ export interface Instrument {
 export interface FrameInput {
   readonly app: AppState;
   readonly view: ChamberView | undefined;
+  readonly observations: Observations | undefined;
   readonly instrument: Instrument;
 }
 

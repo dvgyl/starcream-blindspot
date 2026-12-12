@@ -13,7 +13,8 @@ export const titles: Record<ChamberId, string> = {
 };
 
 export function activeSlot(input: FrameInput): SlotName {
-  return input.app.tampered ? tamperSlot(input.app) ?? "primary" : "primary";
+  if (input.app.tampered) return tamperSlot(input.app) ?? "primary";
+  return input.app.chamber === "pulsar" && input.instrument.common ? "detail" : "primary";
 }
 
 export function text(node: HTMLElement, content: string): void {
@@ -29,6 +30,7 @@ export function label(tag: string, content: string, className = ""): HTMLElement
 
 export function engineStrip(node: HTMLElement, v?: VerdictState) {
   node.replaceChildren();
+  delete node.dataset.consensus;
   if (v?.status !== "done" || !v.engines) {
     node.append(label("span", v?.status === "checking" ? "Checking in this browser…" : "No engine result"));
     return;
@@ -108,9 +110,8 @@ export function showWheel(input: FrameInput) {
     return line;
   };
   loupe.replaceChildren(
-    label("strong", "⚠ Check failed"),
+    label("strong", kind === "qcd-bracket" ? "Count off by 1 unit" : "Short by 1 unit"),
     row("Claimed", claim), row("Recomputed", recomputed),
-    label("p", kind === "qcd-bracket" ? "Count off by 1 unit" : "Short by 1 unit"),
-    label("small", v.engines?.consensus === "matched" ? "Both engines detected the edit." : "TypeScript detected the edit."),
+    label("small", v.engines?.consensus === "matched" ? "✓ TS BigInt  ·  ✓ Rust WASM" : "✓ TS BigInt only"),
   );
 }

@@ -6,28 +6,47 @@
     <meta name="theme-color" content="#151615" />
     <meta name="description" content="Check the numbers behind a pulsar mass, a dark energy bound and a neutron star. Compare your own tables in your browser." />
     <link rel="icon" href="./mark.svg" type="image/svg+xml" />
-    <title>Starcream · Proof observatory</title>
+    <title>starcream</title>
   </head>
   <body>
     <header class="mast">
-      <div class="wordmark"><img src="./mark.svg" width="40" height="40" alt="">Starcream</div>
-      <nav id="chambers" aria-label="Chambers">
-        <button data-room="pulsar" aria-current="page"><small>01</small>Pulsar</button>
-        <button data-room="cosmology"><small>02</small>Dark energy</button>
-        <button data-room="qcd"><small>03</small>Neutron star</button>
-        <button data-room="tables"><small>04</small>Your tables</button>
+      <div class="wordmark">starcream</div>
+      <div class="room-picker">
+        <button id="previous-room" aria-label="Previous chamber" title="Previous chamber"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+        <button id="room-menu" aria-expanded="false" aria-controls="chambers"><span>Pulsar</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button id="next-room" aria-label="Next chamber" title="Next chamber"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+      <nav id="chambers" aria-label="Chambers" class="flyout" hidden>
+        <button data-room="pulsar" aria-current="page">Pulsar</button>
+        <button data-room="cosmology">Dark energy</button>
+        <button data-room="qcd">Neutron star</button>
+        <button data-room="tables">Your tables</button>
       </nav>
+      </div>
       <div class="utility">
-        <button id="daylight" aria-pressed="false" title="Open the shutters">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.6 1.6M17.4 17.4 19 19M5 19l1.6-1.6M17.4 6.6 19 5"/></svg>
-          <span>Daylight</span><i class="switch"></i>
+        <button id="environment" aria-label="Environment" title="Environment" aria-expanded="false" aria-controls="lighting">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.1"/><ellipse cx="12" cy="12" rx="11.4" ry="3.1" transform="rotate(-31 12 12)"/></svg>
         </button>
+        <div class="flyout" id="lighting" hidden>
+          <button id="space" aria-pressed="true">Space</button>
+          <button id="darkroom" aria-pressed="false">Darkroom</button>
+          <button id="daylight" aria-pressed="false">Daylight</button>
+        </div>
         <button id="sound" aria-pressed="false" aria-label="Turn sound on" title="Turn sound on">
           <svg viewBox="0 0 24 24"><path d="M11 4 6 9H3v6h3l5 5z"/><path class="silent" d="m16 10 5 5m0-5-5 5"/><path class="audible" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg>
         </button>
+        <button id="options" title="View settings" aria-label="View settings" aria-expanded="false" aria-controls="settings">
+          <svg viewBox="0 0 24 24"><path d="M3 8h3m5 0h10M3 16h10m5 0h3"/><circle cx="8.5" cy="8" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>
+        </button>
+        <div class="flyout" id="settings" hidden>
         <button id="flat" aria-pressed="false" title="Use flat view">
           <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15v-4m5 4V8m5 7v-2"/></svg><span>Flat view</span>
         </button>
+          <div class="camera-tools" aria-label="Camera controls">
+            <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+            <button id="reset" aria-label="Reset camera" title="Reset camera"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+            <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+          </div>
+        </div>
       </div>
     </header>
     <main id="app">
@@ -40,25 +59,44 @@
           <div class="anchor" id="wheel" hidden>
             <div class="proof-unit">
               <div class="loupe" id="loupe" hidden></div>
-              <button class="proof-button" id="proof-action">
+              <button class="proof-button" id="proof-action" title="Change one proof digit" aria-label="Turn the proof wheel">
                 <span class="odometer" id="wheel-value"></span>
                 <span class="proof-label"><svg viewBox="0 0 24 24"><path d="M19 9A8 8 0 1 0 19 16M19 4v6h-6"/></svg><span>Change one proof digit</span></span>
               </button>
             </div>
           </div>
-          <div class="camera-tools" aria-label="Camera controls">
-            <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-            <button id="reset" aria-label="Reset camera" title="Reset camera"><svg viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4"/><circle cx="12" cy="12" r="3.5"/></svg></button>
-            <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
-          </div>
+
         </div>
         <div class="intro">
-          <p id="kicker" class="eyebrow">PSR J0740+6620</p>
-          <h1 id="title">The missing weight</h1>
-          <p id="discovery">How much weight can the two published mass tables share?</p>
+          <h1 id="title">Pulsar</h1>
+          <p id="discovery"></p>
+          <p id="indicator-note" hidden></p>
         </div>
-        <section id="controls" aria-label="Instrument controls"></section>
-        <section id="inspection" aria-label="Inspection"></section>
+        <aside id="adjustments" class="flyout" aria-label="Instrument" hidden>
+          <header><h2 id="instrument-name">The missing weight</h2>
+            <button id="close-controls" aria-label="Close controls"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+          </header>
+          <p id="kicker" class="eyebrow">PSR J0740+6620</p>
+          <section id="controls" aria-label="Instrument controls"></section>
+          <section id="inspection" aria-label="Inspection"></section>
+        </aside>
+        <div class="dock">
+          <button id="inspect-shortcut" aria-label="Inspect" title="Inspect"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6M7.5 10h5m-2.5-2.5v5"/></svg></button>
+          <div class="stepper">
+            <button id="step-back" title="Previous setting" aria-label="Previous setting"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+            <button id="stage-control" aria-label="Instrument controls" aria-controls="adjustments" aria-expanded="false">
+              <span>Released</span><i aria-hidden="true"></i>
+            </button>
+            <button id="step-next" title="Next setting" aria-label="Next setting"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+          </div>
+          <button id="edit-shortcut" aria-label="Change one proof digit" title="Change one proof digit">
+            <svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="7.5"/><path d="m12 12 3-3"/></svg>
+          </button>
+          <button id="upload-shortcut" hidden aria-label="Choose CSV or JSON" title="Choose CSV or JSON"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 9l6-6 6 6M4 15v5h16v-5"/></svg></button>
+        </div>
+        <button id="open-proof" aria-label="Open proof" aria-haspopup="dialog" aria-controls="workbench">
+          <span>Proof</span><svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
+        </button>
         <p id="notice" role="status" hidden></p>
       </section>
       <section id="evidence" aria-label="Live evidence">
@@ -68,20 +106,18 @@
             <span id="headline"></span>
           </div>
           <div id="consensus"></div>
-          <button id="open-proof" aria-haspopup="dialog" aria-controls="workbench">
-            Open proof <svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg>
-          </button>
+
         </div>
         <div class="context">
           <span id="scope"></span>
           <p id="meta"></p>
         </div>
-        <ul id="honesty"></ul>
+        <aside class="notes" aria-label="Scope and limits"><ul id="honesty"></ul></aside>
       </section>
     </main>
     <dialog id="workbench" aria-labelledby="proof-title">
       <header>
-        <h2 id="proof-title">Proof workbench</h2>
+        <h2 id="proof-title">Proof</h2>
         <button id="close-proof" aria-label="Close workbench"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
       </header>
       <div id="proof-content"></div>

@@ -11,12 +11,19 @@ import { Optics } from "./optics.ts";
 import { release } from "./parts.ts";
 import type { Handle } from "./parts.ts";
 import { proofWheel } from "./wheel.ts";
+import { cosmology } from "./cosmology.ts";
+import { qcd } from "./qcd.ts";
+import { transport } from "./transport.ts";
 import { world } from "./world.ts";
 
-const pitch = { pulsar: 0.385, cosmology: 0.314, qcd: 0.321, tables: 0.424 };
+const pitch = { pulsar: 0.361, cosmology: 0.314, qcd: 0.317, tables: 0.38 };
 const yaw = { pulsar: 0.143, cosmology: -0.105, qcd: 0.115, tables: 0.168 };
 
-const mountRails: Builder = (root, optics) => {
+const mountRails: Builder = (root, optics, input) => {
+  const view = input.view;
+  if (view?.chamber === "qcd") return qcd(root, optics, input, view);
+  if (view?.chamber === "cosmology") return cosmology(root, optics, input);
+  if (view?.chamber === "pulsar" || view?.chamber === "tables") return transport(root, optics, input, view);
   tracks(root, optics);
   return { root, sync() {}, frame: () => false };
 };
@@ -51,6 +58,7 @@ export async function createObservatory(
 
   let current = initial;
   let day = Number(initial.instrument.daylight);
+  let space = Number(initial.instrument.space);
   let previous: Apparatus | undefined;
   let device: Apparatus;
   let transition = 1;
@@ -105,7 +113,7 @@ export async function createObservatory(
   function setCamera() {
     const aspect = width / height;
     const wide = width >= 820;
-    const distance = (wide ? 12.96 : 13.7) * Math.max(1, (wide ? 1.94 : 1.29) / aspect) / focus.zoom;
+    const distance = (wide ? 16.31 : 14.45) * Math.max(1, (wide ? 1.57 : 1.27) / aspect) / focus.zoom;
     const bend = Math.sin(transition * Math.PI);
     const angle = focus.x - 0.026 * bend;
     const tilt = focus.y + 0.038 * bend;
@@ -113,7 +121,7 @@ export async function createObservatory(
     pos.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
     camera.position.copy(target).addScaledVector(pos, distance + 0.55 * bend);
     camera.lookAt(target);
-    camera.setViewOffset(width, height, wide ? -width * 0.112 : 0, height * 0.041, width, height);
+    camera.setViewOffset(width, height, 0, height * (wide ? .044 : -.028), width, height);
     camera.updateMatrixWorld();
   }
 
@@ -148,7 +156,9 @@ export async function createObservatory(
     const moving = transition < 1;
     const approach = reduced ? 1 : 1 - Math.exp(-dt * 13.5);
     const nextDay = Number(current.instrument.daylight);
-    const lighting = Math.abs(day - nextDay) > 0.001;
+    const nextSpace = Number(current.instrument.space);
+    const lighting = Math.abs(day - nextDay) > 0.001 || Math.abs(space - nextSpace) > .001;
+    space = lighting ? space + (nextSpace-space) * (reduced ? 1 : 1 - Math.exp(-dt*7.6)) : nextSpace;
     day = lighting ? day + (nextDay - day) * (reduced ? 1 : 1 - Math.exp(-dt * 7.6)) : nextDay;
     focus.x += (goal.x - focus.x) * approach;
     focus.y += (goal.y - focus.y) * approach;
@@ -162,8 +172,8 @@ export async function createObservatory(
     if (!reduced) seconds += dt;
     optics.time.value = seconds;
     if (lighting || pending) {
-      room.set(day, current.app.chamber);
-      renderer.toneMappingExposure = 1.0 - 0.15 * day;
+      room.set(day, current.app.chamber, space);
+      renderer.toneMappingExposure = 1.0 - 0.15 * day - .05 * space;
     }
     setCamera();
     const nextCamera = focus.x + 11 * focus.y + 17 * focus.zoom;
@@ -251,7 +261,7 @@ export async function createObservatory(
   }
 
   function scroll(event: WheelEvent) {
-    if (event.ctrlKey || width < 820) return;
+    if (event.ctrlKey || width < 820 || !event.shiftKey) return;
     event.preventDefault();
     zoom(-clamp(event.deltaY, -140, 140) * 0.0012);
   }
@@ -281,14 +291,14 @@ export async function createObservatory(
     room.dispose();
     optics.dispose();
     renderer.dispose();
-    if (!context.isContextLost()) renderer.forceContextLoss();
+    if (!context?.isContextLost()) renderer.forceContextLoss();
     canvas.remove();
     for (const a of Object.values(anchors)) a.hidden = true;
   }
 
   try {
     device = install(initial);
-    room.set(day, current.app.chamber);
+    room.set(day, current.app.chamber, space);
     resize();
     setCamera();
     wheel.frame(initial, 1);
