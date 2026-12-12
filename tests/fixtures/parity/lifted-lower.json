@@ -1,0 +1,1 @@
+{"schema":"StarcreamEvidence/v1","kind":"lifted-linear","payload":{"certificate":"lower","variables":2,"rows":[{"terms":[[0,"-1"]],"rhs":"-1","sense":"le"},{"terms":[[1,"-1"]],"rhs":"-2","sense":"le"}],"objective":[[0,"1"],[1,"1"]],"multipliers":["1","1"],"claimed_lower":"3"}}

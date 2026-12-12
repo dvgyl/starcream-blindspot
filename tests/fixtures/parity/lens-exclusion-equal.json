@@ -1,0 +1,1 @@
+{"schema":"StarcreamEvidence/v1","kind":"lens-exclusion","payload":{"N":"2","cap":"32","n_pixels":"3","weights":[["0","5"],["1","-5"],["588","7"]],"max_projection":"3","projected_data":"397","stat":"100","systematic":"200","numerical":"1","sysmult":"1","net":"0"}}

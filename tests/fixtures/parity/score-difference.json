@@ -1,0 +1,1 @@
+{"schema":"StarcreamEvidence/v1","kind":"score-difference","payload":{"denominator":"10000000000","mode":"survey-response","label":"Synthetic","fixed":["1000","1010"],"free":["400","405"],"delta":["595","610"],"fixed_is_free":false,"free_is_free":true}}

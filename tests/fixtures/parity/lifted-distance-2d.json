@@ -1,0 +1,1 @@
+{"schema":"StarcreamEvidence/v1","kind":"lifted-linear","payload":{"certificate":"distance","variables":3,"rows":[{"terms":[[0,"1"],[1,"1"],[2,"-1"]],"rhs":"0","sense":"le"},{"terms":[[2,"1"]],"rhs":"0","sense":"le"},{"terms":[[2,"1"]],"rhs":"-5","sense":"eq"}],"multipliers":["1","1","0"],"observed":[0,1],"mean":["1","1"],"covariance":[["2","1"],["1","2"]],"claimed_lower":"0.5"}}

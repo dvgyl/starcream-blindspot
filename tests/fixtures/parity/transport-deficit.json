@@ -1,0 +1,1 @@
+{"schema":"StarcreamEvidence/v1","kind":"transport","payload":{"x":["0","1","2","3"],"a":["2","1","0","0"],"b":["0","0","1","2"],"unit":"unit","labels":["A","B"],"thresholds":["1.5","2"]}}
