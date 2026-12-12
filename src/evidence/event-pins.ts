@@ -2,7 +2,7 @@
 // Exact byte length and SHA-256 of every file in public/evidence/event/.
 export const EVENT_PINS = [
   { name: "event-pulsar-forensics", path: "evidence/event/pulsar-forensics.json", bytes: 230707, sha256: "03c14ea572eeb95ae4a7594a277fd99deb784858ddecb84e571927f3d3d0d16c" },
-  { name: "event-cosmo-quintessence", path: "evidence/event/cosmo-quintessence.json", bytes: 166953, sha256: "0159da1070d9f106382b7a30106e198c6af2c334e6c702d4821ab8e03cc2b37b" },
+  { name: "event-cosmo-quintessence", path: "evidence/event/cosmo-quintessence.json", bytes: 166950, sha256: "9edb1a750d20607d1d96f88cdc68daba6ddf62bd054ee667652699908151c8c4" },
   { name: "event-qcd-phase-boundary", path: "evidence/event/qcd-phase-boundary.json", bytes: 80922, sha256: "bf835365f3da2aad77cd9b2c64e408403fc408f93edc24098ec9f994d92ca941" },
   { name: "event-non-astro-example", path: "evidence/event/non-astro-example.json", bytes: 1891, sha256: "9a8bcedb115c1eda1e724474c7fa12d5148bebb37943dc02b3e4a6887ed03785" },
 ] as const;

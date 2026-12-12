@@ -8,12 +8,16 @@
       :root { color-scheme: light dark; }
       body { margin: 0; padding: 16px; font: 16px/1.5 system-ui, sans-serif; }
       pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      [role="group"] { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+      button { font: inherit; min-height: 44px; padding: 0 12px; }
+      button[aria-pressed="true"] { font-weight: 700; }
     </style>
   </head>
   <body>
     <main id="app">
       <h1>Starcream</h1>
       <div id="observatory"></div>
+      <nav id="controls" aria-label="Chambers and controls"></nav>
       <pre id="status" aria-live="polite">Loading…</pre>
     </main>
     <script type="module" src="/src/main.ts"></script>
