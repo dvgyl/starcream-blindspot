@@ -28,7 +28,8 @@ The `2.08` solar-mass re-weighting arithmetic was checked by GPT 6.3 Astra and G
 | `src/worker/`, `src/cli/`, `src/app/` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object IDs | Web Worker, Node CLI and application store. They call the same `verify()` function. |
 | `python/verify_parity.py` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object ID | Independent Python verifier. Standard library only. Shares no code with the TypeScript engine. |
 | `tests/` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object IDs | Synthetic fixtures, tamper tests (Group A and Group B) and parity tests. The fixtures contain no pre-event data record. |
-| Toolchain (`pnpm`, TypeScript, Vite, Vitest) | Third-party | 2026-12-12 | Third-party | Exact versions in `pnpm-lock.yaml` | MIT / Apache-2.0 (see each package) | `pnpm-lock.yaml` (committed) | Build and test only. The engine has zero runtime dependencies. |
+| Toolchain (`pnpm`, TypeScript, Vite, Vitest, `@types/node`) | Third-party | 2026-12-12 | Third-party | TypeScript 7.0.2, Vite 8.4.2, Vitest 5.1.2, `@types/node` 22.20.8 (exact pins); all versions in `pnpm-lock.yaml` | MIT / Apache-2.0 (see each package) | `pnpm-lock.yaml` SHA-256 `e286ee5225191265580d30b756a73b56b0a1b2f0677c40c1f65b6317849e71bb` | Build and test only. The engine has zero runtime dependencies. |
+| Runtimes | Third-party | 2026-12-12 | Third-party | Node.js 22.23.2 (native TypeScript type stripping), pnpm 11.28.0, Python 3.15.2 | See each project | Not applicable | Node runs the CLI and the tests. Python runs the independent verifier. |
 
 ## 3. Declared inputs
 
