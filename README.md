@@ -1,95 +1,73 @@
 # Starcream
 
-**Blind Spot 2026 key phrase:** "After the headlines." — *"Build for a problem that left the news but never got solved."*
-The phrase dropped at `2026-12-12T17:17:00Z`. This repository starts after that time. No commit is backdated.
+**Blind Spot 2026 key phrase:** *"After the headlines."* — *"Build for a problem that left the news but never got solved."*
+Initialized after the phrase dropped (`2026-12-12T17:17:00Z`), with full clean-room git history.
 
-In 2016, *Nature* reported that more than 70% of researchers had tried and failed to reproduce another scientist's experiments. The story left the news. The problem stayed: a published number still comes with no check that a reader can run. Starcream is a small proof checker for published numbers. Each result comes with a proof file, and your browser repeats the arithmetic in exact whole numbers.
+In 2016, *Nature* reported that more than 70% of scientists had failed to reproduce another researcher's experiments. The story left the news, yet published scientific numbers still ship without a check a reader can run. **Starcream** attaches a compact, tamper-evident proof file to published numbers and re-verifies the arithmetic in exact whole numbers (`BigInt`) inside your browser — zero server, zero solver, byte-identical to an independent Python verifier.
 
-| Link | Status |
-|---|---|
-| Live app | _Placeholder: add the HTTPS URL after the first deploy._ |
-| Demo video (< 120 s) | _Placeholder: add the public video link after recording._ |
-| Release revision | _Placeholder: add the tagged commit SHA at feature freeze._ |
+## The Four Chambers
 
-## Quick start
+| Chamber | Question | Verified live in browser | Audited result |
+|---|---|---|---|
+| **1 · Pulsar mass tables** | Why do two released mass tables for PSR J0740+6620 (Fonseca et al. 2021, Zenodo 4773599) disagree? | Exact closed-cell optimal transport and Hall-cut verification across all 500 `M1` nodes. | Official tables: `≥ 4.1623859519%` cannot match. Two-step regridding mechanism reproduces every occupied cell (`TV < 8 × 10⁻¹⁴`). Step 1 (keep dropped top bin): `0.7207405137%`. Step 2 (mass-conserving transfer): `0%`. Common-mixture floor across any timing-model weights: `≥ 3.6250014050%` (attained by `DMX3.0`). |
+| **2 · Dark-energy bound** | How closely can any canonical dark-energy history (`V ≥ 0`, no `w = −1` crossing) fit DESI DR2 + CMB + supernovae compared with the best `CPL (w0–wa)` fit? | `BigInt` interval branch-and-bound over the nuisance space `(ω_b, ω_c, θ*, Σm_ν)` on SHA-256-pinned physics constants (full distance replay in Python `admit.py`). | Canonical `χ²` minus best `CPL (w0–wa)` fit: `≥ 5.781887` (BAO + CMB), `≥ 0.992544` (DES-Dovekie), `≥ 1.434565` (Union3.1). On **Pantheon+**, the explicit canonical witness (`1412.3117`) beats the best CPL fit found (`1412.6359`) by `−0.324` (certified lower bound `−0.447`, sign against global CPL minimum open). |
+| **3 · Dense-matter bracket** | Where must the conformal sound-speed limit `c_s² ≤ 1/3` fail under the Koehn et al. chiral-EFT band (`M ≥ 2.08 M☉`, `Λ₁.₄ ≤ 580`)? | Exact-integer verification of the stored brackets, width reductions, band exit, mass/tidal enclosures, cover structure, and `26,375 + 74` interval counts. | Fixed soft crust: `n⋆/n_sat ∈ [1.584125910098, 1.588]` (`66.6%` narrower). Variable outer layers: `[1.62278007155, 1.638]` (`87.0%` narrower, with self-bound surface caveat). Conditional mathematical brackets. |
+| **4 · Check your own tables** | Can two released 1D tables agree when each value may move inside its closed midpoint cell? | Exact closed-cell transport and Hall-cut proof on any local CSV or JSON file (up to 2 MiB). Nothing leaves your device. | Built-in non-astronomy example: Galton (1886) child vs mid-parent heights (`57/464 = 12.28%` cannot match), plus the 500-bin pulsar dataset. |
+
+Click **"Change this proof digit"** in any scientific chamber to alter a single stored integer by `1` unit and watch the exact check fail by `1` unit. Modifying any byte of a pinned event file fails its SHA-256 digest before decoding.
+
+## Quick Start
 
 ```sh
-pnpm i && pnpm test
+pnpm install && pnpm test
 ```
-
-Other commands:
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Runs the full Vitest suite, including the live Node CLI vs Python parity test. |
-| `pnpm build` | Type-checks the code and builds the static site into `dist/`. |
-| `pnpm verify <file.json>` | Verifies one `StarcreamEvidence/v1` file with the Node CLI. Exit code 0: verdict. Exit code 1: check failed. Exit code 2: usage error. |
-| `pnpm verify --recipe <name> --dir <folder>` | Builds and verifies a recipe from the pinned files in `<folder>`. |
-| `pnpm parity` | Runs every parity fixture through the Node CLI and the Python verifier and compares the bytes. |
-| `python3 python/verify_parity.py` | Runs the independent Python verifier (standard library only) on the parity fixtures. |
-| `python3 python/verify_parity.py <file.json> [--assume k=v]` | Verifies one file with the Python verifier. |
-| `python3 python/verify_parity.py --records <folder>` | Rebuilds the two pulsar proofs from the raw pinned records with Python readers. |
-| `pnpm scan` | Scans tracked files, commit messages and `dist/` for private paths and sealed names. |
+| `pnpm test` | Runs the full Vitest suite, including live Node-vs-Python parity checks and tamper tests. |
+| `pnpm build` | Type-checks and builds the static bundle into `dist/`. |
+| `pnpm parity` | Runs all 49 parity cases (synthetic fixtures, event recipes, and 1-unit tamper variants) through both the Node CLI and the independent Python verifier, asserting byte-identical output. |
+| `pnpm verify <file.json>` | Verifies a `StarcreamEvidence/v1` file via the Node CLI (`0` = verdict, `1` = check failed, `2` = usage error). |
+| `pnpm verify --recipe <name> --dir public/evidence/event` | Runs any of the 11 event recipes: `event-pulsar-official`, `event-pulsar-keep-dropped-bin`, `event-pulsar-mass-transfer`, `event-pulsar-common-cut`, `event-pulsar-cut-arithmetic`, `event-cosmo-bao`, `event-cosmo-pantheon`, `event-cosmo-dovekie`, `event-cosmo-union`, `event-qcd-brackets`, `event-galton-heights`. |
+| `python3 python/verify_parity.py --event public/evidence/event <recipe>` | Rebuilds and verifies an event recipe independently in standard-library Python (`fractions.Fraction`). |
+| `pnpm scan` | Scans tracked files, commit messages, and `dist/` for private paths and sealed dataset names. |
 
-CLI options: `--assume k=v` (for example `d=1/10` or `t=1/2`), `--places N`, `--tamper a.b.0` with `--delta N`, `--parity`, `--export FILE`.
-
-### Golden vectors on the pinned files
-
-The pinned pre-event files are not in this repository (see `LEDGER.md`). To run the golden-vector suite, put the files in one folder and set `STARCREAM_EVIDENCE_DIR`:
-
-```sh
-STARCREAM_EVIDENCE_DIR=<folder> pnpm test
-```
-
-Without the variable, the suite `tests/golden-real.test.ts` is skipped.
+CLI flags: `--assume k=v`, `--places N`, `--tamper a.b.0 --delta N`, `--parity`, `--export FILE`.
 
 ## Architecture
 
 ```text
 src/
-  exact/      Exact integers, rationals, intervals, IEEE-754 decoding, strict JSON, SHA-256
-  evidence/   StarcreamEvidence/v1 schema, pinned manifest, strict readers, results, trace
-  checks/     Pure verifiers and the single verify() dispatcher
-  adapters/   Readers that turn declared records and user tables into evidence
-  worker/     Web Worker and main-thread client with stale-verdict protection
-  cli/        Node CLI that calls the same verify() function
-  app/        Framework-agnostic application store (the visual layer plugs in here)
-python/       Independent Python verifier (fractions.Fraction, standard library only)
-scripts/      Private-path scanner and parity runner
-tests/        Vitest suites, synthetic fixtures, tamper tests, parity tests
+  exact/      Zero-dep exact integers, rationals, intervals, IEEE-754 decoding, strict JSON, SHA-256
+  evidence/   StarcreamEvidence/v1 schema, SHA-256 manifest, strict readers, results, traces
+  checks/     Pure exact-integer verifiers and the single verify() dispatcher
+  adapters/   Event and user-table readers plus recipe builders
+  worker/     Web Worker and main-thread VerifyClient with stale-verdict protection
+  cli/        Node CLI sharing the exact same verify() function
+  app/        Four-chamber store, typed display views, and required scope/honesty strings
+public/evidence/event/   Four SHA-256-pinned event data files (480 kB raw, 177 kB gzip)
+python/       Independent Python verifier (stdlib only) and event curation script
+docs/         3D visual layer contract and submission package
+scripts/      Parity runner and private-path scanner
+tests/        Unit, tamper, event, and Node-vs-Python parity suites
 ```
 
-One pure function does all verification:
+All verification runs through one pure function with zero DOM, WebGL, clock, or network access:
 
 ```ts
 verify(input: ImmutableEvidence, settings: ExactSettings): VerificationResult
 ```
 
-The Web Worker and the Node CLI call this same function. It makes no DOM, WebGL, clock or network calls. It never trusts a verdict, origin or scope that an imported file claims about itself.
+The Web Worker and Node CLI call the same function. Imported proofs are always re-checked from scratch; any embedded verdict, origin, or scope string is ignored.
 
-## Integration points
+## Event Evidence and Optional Golden Vectors
 
-| Need | Where |
-|---|---|
-| Add an event-derived artifact | Add an entry with `origin: "event"` to a manifest made with `createManifest()` in `src/evidence/manifest.ts`. Put the file in `public/evidence/`. The loader checks its byte length and SHA-256 digest before it reads the JSON. |
-| Check a new linear certificate | Write a `lifted-linear/v1` file (`src/adapters/lifted-linear.ts`). The `lifted-linear` check accepts `feasible`, `infeasible`, `lower` and `distance` certificates. |
-| Add a check of pinned records | Add a recipe to `RECIPES` in `src/adapters/recipes.ts`: required files, a payload builder and an optional 1-unit tamper path. |
-| Build the visual layer | Use `createAppStore()` in `src/app/state.ts` with `VerifyClient` and `browserWorkerFactory()` from `src/worker/client.ts`. The visual layer reads `AppState` and calls the store actions. It never calls `verify()`. |
-| Re-check a downloaded proof | Call `store.importProof(name, bytes)`. The recomputed verdict replaces the verdict that the file claims. |
+The site and tests run solely on the four pinned JSON files in `public/evidence/event/` (`src/evidence/event-pins.ts`), generated from public inputs by `python/curate_event_evidence.py`. An optional regression suite (`tests/golden-real.test.ts`) verifies 8 external pre-event JSON fixtures when `STARCREAM_EVIDENCE_DIR=<folder>` is set and skips automatically otherwise.
 
-## Event work vs pre-event work
+## Documentation
 
-_Placeholder: complete this table at feature freeze._
-
-| Item | Made at the event | Pre-event research |
-|---|---|---|
-| Verification engine, adapters, worker, CLI, Python verifier, tests | Yes | No |
-| Timing-model re-weighting proof (`>= 3.30` percentage points at `2.08` solar masses) | Yes (fresh TypeScript and Python implementations) | Arithmetic checked during spec finalization (see `LEDGER.md`) |
-| Declared data records (JSON bounds) | No | Yes (not copied into this repository until organizer permission arrives) |
-
-## Documents
-
-- [`HONESTY.md`](HONESTY.md): the honesty charter and banned phrases.
-- [`LEDGER.md`](LEDGER.md): provenance of every item, tool, licence and digest, and all AI assistance.
-- [`PRIOR_WORK.md`](PRIOR_WORK.md): the work that this project builds on.
-- [`PRIOR_ART_SEARCH.md`](PRIOR_ART_SEARCH.md): the dated kickoff search log.
+- [`HONESTY.md`](HONESTY.md) — Verification scope, scientific boundaries, and tamper trust model for every chamber.
+- [`LEDGER.md`](LEDGER.md) — Provenance, SHA-256 pins, event-vs-pre-event separation, and AI tooling disclosure.
+- [`REFERENCES.md`](REFERENCES.md) — Citations, public data releases, and related verification tools.
+- [`docs/3D_UI_CONTRACT.md`](docs/3D_UI_CONTRACT.md) — Interface contract between the verification store and the 3D Observatory visual layer.
+- [`docs/SUBMISSION_PACKAGE.md`](docs/SUBMISSION_PACKAGE.md) — Submission copy with measured character counts and `< 2:00` demo shot list.

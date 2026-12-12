@@ -1,57 +1,44 @@
-# Honesty Charter
+# Verification Scope and Scientific Boundaries
 
-This charter is non-negotiable. It applies to the code, the user interface, the README, the submission text and the video.
+Every number in Starcream carries an explicit scope statement describing what the browser verifies live, what runs offline in Python or C++, and what the math does and does not establish. An arithmetic check proves consistency or a bound under a stated model. It never proves that the underlying physical model or instrument calibration is true, and a deterministic bound is not a statistical significance level.
 
-## 1. Exact attribution and chronology
+## 1. What Each Chamber Verifies
 
-- Attribute the press release *"Most Massive Neutron Star Ever Detected, Almost Too Massive to Exist"* to the **Green Bank Observatory (16 September 2019)**. It reports Cromartie et al. 2019 (*Nature Astronomy*, `2.14` solar masses). Do not call it a "*Nature Astronomy* headline".
-- Attribute Zenodo record `4773599` (`2.08` solar masses) to **Fonseca et al. (May 2021)**. Describe it as "2021 follow-up data for the pulsar in the 2019 headline". The two are different analyses.
-- Do not claim that the pulsar is still the most massive known neutron star.
-- Do not write "one table says below 2.08 is more likely". The `pdf_M1` cell range `49.74%–50.65%` crosses 50%.
-- Do not say that the published mass is wrong.
+### Chamber 1 — PSR J0740+6620 Mass Tables
+- **Verified live in the browser:** Exact-integer closed-cell optimal transport and Hall-cut verification across all 500 `M1` nodes for the official released tables (`≥ 4.1623859519%` unmatched), Step 1 keeping the dropped top bin (`≥ 0.7207405137%`), Step 2 using mass-conserving transfer (`0.0000000000%`), the common-mixture floor across arbitrary timing-model weightings (`≥ 3.6250014050%`, attained by `DMX3.0` alone), and the isolated Hall-cut tamper check.
+- **Attribution and chronology:** The 16 September 2019 press release *"Most Massive Neutron Star Ever Detected, Almost Too Massive to Exist"* was issued by the Green Bank Observatory for Cromartie et al. (`2.14 M☉`, *Nature Astronomy*). Zenodo record `4773599` (`2.08 M☉`) is the separate May 2021 follow-up release by Fonseca et al. (*ApJL*, CC BY 4.0).
+- **Scientific boundaries:** The public archives establish the two-step regridding mechanism to below `8 × 10⁻¹⁴` in total variation (`7.58 × 10⁻¹⁴` on the model average), but they cannot uniquely identify the production code or author intent. The table discrepancy gives no evidence that the published pulsar mass is wrong, and the `pdf_M1` closed-cell mass above `2.08 M☉` (`49.74%–50.65%`) crosses 50%.
 
-## 2. Exact citations and no unprovable claims
+### Chamber 2 — Canonical Dark Energy Against DESI DR2
+- **Verified live in the browser:** `BigInt` interval branch-and-bound (`10³⁶` fixed scale) over the nuisance space `(ω_b, ω_c, θ*, Σm_ν ∈ [0.06, 0.30] eV)` using SHA-256-pinned physics constants for all four catalogues (DESI DR2 + CMB alone, plus Pantheon+, DES-Dovekie, and Union3.1).
+- **Verified offline:** Full distance-likelihood replay from raw public files runs in Python (`admit.py`), independently cross-checked with `scipy.integrate.quad` to `< 4 × 10⁻⁸` in `χ²` and exact CAMB 2.0.5 (`≤ 0.0026` grid interpolation difference).
+- **Scientific boundaries:**
+  - The comparison is strictly against the best two-parameter `CPL (w0–wa)` fit, not against arbitrary unconstrained crossing histories (an unrestricted crossing history reaches `χ² = 1395.58` on Pantheon+).
+  - On Pantheon+, the explicit canonical witness (`1412.3117`) beats the best CPL fit found (`1412.6359`) by `Δχ² = −0.324`, while the certified interval lower bound is `−0.447`, leaving the sign against an uncertified global CPL minimum open.
+  - The optimal canonical witnesses are extremal non-phantom histories (`−1 < w < 1, V > 0`) with sharp transitions (`~2 × 10⁻⁶` in `ln(1+z)`) aligned with DESI effective redshifts (`z = 0.510` and `z = 0.295`), not physically smooth slow-roll potentials.
+  - All differences are raw `χ²` comparisons without degrees-of-freedom penalties, so no `σ` level or `p`-value follows. Pantheon+, DES-Dovekie, and Union3.1 share supernovae and cannot be combined. The canonical witnesses give `H0 = 65.6–68.0 km/s/Mpc` and do not ease the Hubble tension.
 
-- For `statcheck` (Nuijten et al. 2016), use the exact figures: **49.6% of 16,695 papers** with extracted significance tests had at least one inconsistency, and in **12.9%** an inconsistency could have changed the statistical decision.
-- For Euclid DR1, write **15,072 high-confidence strong-lens candidates**.
-- Use no quotation that we did not verify. (We use no Perlmutter quote.)
+### Chamber 3 — Dense-Matter Sound-Speed Bracket
+- **Verified live in the browser:** Exact-integer consistency of the stored brackets (`[1.584125910098, 1.588]` fixed soft crust and `[1.62278007155, 1.638]` variable outer layers), width reductions (`66.62%` and `86.95%`), chiral-EFT band exit, mass and tidal enclosures, cover continuity, and interval counts (`26,375` core intervals and `74` mass intervals).
+- **Verified offline:** The `2⁻²⁵⁶` interval TOV+Love ODE enclosures and upper-bound partition proofs ran offline in Python and C++, cross-checked against an independent SciPy `DOP853` integrator and numerical counterexample search.
+- **Scientific boundaries:** Both brackets are conditional mathematical intervals under the stated Koehn et al. chiral-EFT band, `c_s² ≤ 1/3` above `n⋆`, `M ≥ 2.08 M☉`, and `Λ₁.₄ ≤ 580`, with no observational confidence level. The variable-outer-layer lower example (`1.62278 n_sat`) is a mathematical feasibility point permitted by those assumptions rather than a physical iron-crust neutron star, because it has a finite self-bound surface density (`ε = 159.462 MeV/fm³` at `P = 0`, roughly `937 MeV/baryon`). Displayed EOS curves and radial profiles are visualization samples, not proof inputs.
 
-## 3. Origin and scope on every verdict
+### Chamber 4 — Check Your Own Tables
+- **Verified live in the browser:** Exact closed-cell optimal transport and Hall-cut certification on any user-loaded CSV or JSON pair (up to 2 MiB) or the built-in Galton (1886) and pulsar examples. Files stay strictly on the user's device.
+- **Scientific boundaries:** The check computes the exact minimum incompatible weight under closed midpoint cells for the weights as supplied. It is a deterministic accounting bound, not a statistical hypothesis test.
 
-- Every verdict shows a 4-field metadata line: arithmetic, origin, scope and calibration.
-- Case 1 (pulsar) uses `posterior weights · cause unknown`. The tables contain probability weights. The discrepancy gives no probability that the published mass is wrong.
-- Cases 2 and 3 use `not a probability`. The expanded view shows `Coverage unknown`.
-- Do not claim a `p`-value or a sigma level from a deterministic bound.
-- The software computes origin and scope. An imported file cannot set its own origin, scope or verdict.
+## 2. Tamper Testing and Trust Boundaries
 
-## 4. Two-group tamper honesty
+Starcream separates two independent integrity checks:
 
-- **Group A:** a 1-byte edit to a pinned file changes its SHA-256 digest. The loader rejects the file.
-- **Group B:** a 1-unit edit to an isolated arithmetic fixture fails the mathematical check. Example: `cut_supply[0]` changes from `593863457888` to `593863457887` against the claimed lower bound `41623859519`. The result is `⚠ Check failed · Short by 1 unit`.
-- Say "Change this proof digit and the check fails."
-- Show this text inside `Open proof` under "What this check cannot catch":
+- **Input integrity (SHA-256 manifest):** Every bundled event file in `public/evidence/event/` is pinned by byte length and SHA-256 digest in `src/evidence/event-pins.ts`. Modifying a single byte causes the loader to reject the file before decoding.
+- **Arithmetic integrity ("Change this proof digit"):** Editing a stored proof integer by 1 unit causes the exact-integer check to fail by exactly 1 unit. Imported proofs are always recomputed from scratch; any verdict, origin, or scope string embedded in an imported file is ignored.
 
-  > Someone who edits both a witness and its stored bounds can pass the arithmetic check alone; our pinned SHA-256 manifest catches altered files. Neither check proves that the underlying physics model or instrument calibration is true.
+As displayed in the interface under *What this check cannot catch*:
 
-## 5. Sealed data and clean room
+> Someone who edits both a witness and its stored bounds can pass the arithmetic check alone; our pinned SHA-256 manifest catches altered files. Neither check proves that the underlying physics model or instrument calibration is true.
 
-- The `PRIMER F410M` data and the `S07` (`COSJ100041+022807`) data stay sealed for the full event. We do not list, open, hash or use them.
-- This repository contains no code from the pre-event code base. It contains no pre-event sandbox page, no pre-event verifier script, no `research-only` material and no private file paths.
-- The pre-event master plan is superseded. We do not use its unseal plan, numbers or probability claims.
-- We copy no pre-event data record into this repository until the organizers give permission. `LEDGER.md` records the status of each declared input.
+## 3. Clean-Room and Blinding Boundary
 
-## 6. Banned phrases
-
-Do not use these phrases anywhere in this project:
-
-`Nature Astronomy headline`, `nobody checked`, `almost nobody does it`, `nobody is paid`, `billions`, `warned`, `already proved they change a field`, `widely used`, `proven true`, `certified science`, `breakthrough`, `first ever`, `zero-assumption`, `external audit`, `100%`, `browser-verified masses`, `dark matter detected`, `published pulsar mass is wrong`, `Hubble tension solved`, `244 new event proofs`.
-
-## 7. Scope rules
-
-- A check proves arithmetic under a stated model. It does not prove physics, and it does not give a probability.
-- Three audited cases in one field do not measure a base rate across science.
-- We do not know the cause of the pulsar table mismatch.
-- Case 2 is a stress test at about 3 times the published lens strength. It is not the Euclid ring and not Abell S1063.
-- Case 3 audits our own DESI DR2 + Pantheon+SH0ES bound. It does not audit the DESI clustering pipeline.
-- Report measured timings only. Do not publish a target as a measurement.
-- Add "Reported to the authors" only if the email was actually sent.
+- Held-out JWST lens datasets (`PRIMER F410M` and `S07` / `COSJ100041+022807`) remain strictly sealed and are neither opened nor included anywhere in this repository.
+- This repository contains only the clean-room TypeScript verification engine, independent Python parity verifier, tests, documentation, and four curated event JSON records. Pre-event code and research archives live in the separate research repository and are not copied here.

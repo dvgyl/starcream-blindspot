@@ -1,55 +1,46 @@
 # Provenance Ledger
 
-This ledger records every item in this repository and every declared input: who or what made it, when, its event status, its version, its licence, its digest and its purpose.
+This ledger tracks the origin, licence, and cryptographic digest of every component in this repository.
 
-- **Event window:** 2026-12-12 18:00 UTC to 2026-12-13 18:00 UTC. The key phrase dropped at 2026-12-12 17:17 UTC.
-- **Repository start:** 2026-12-12, after the phrase drop. Git timestamps are real. No commit is backdated.
-- **Event status values:** `Event work` (made after the phrase drop), `Pre-event research` (made before the event), `Third-party` (made by others).
+- **Event window:** 2026-12-12 18:00 UTC to 2026-12-13 18:00 UTC (key phrase *"After the headlines."* dropped at 2026-12-12 17:17 UTC).
+- **Repository history:** Clean-room repository initialized after the phrase drop, with real git timestamps and no backdated commits.
 
-## 1. AI assistance
+## 1. Repository Components
 
-We used AI tools for design, code, review and text. People on the team direct the work and own the result.
+| Component | Origin | Licence | Verification / Pin | Description |
+|---|---|---|---|---|
+| `src/exact/`, `src/evidence/`, `src/checks/`, `src/adapters/` | Built during event | Team retains IP | Git commits | Zero-dependency TypeScript `BigInt` exact-arithmetic core (`StarcreamEvidence/v1`) and 11 verification checks. |
+| `src/worker/`, `src/cli/`, `src/app/`, `src/main.ts` | Built during event | Team retains IP | Git commits | Web Worker, Node CLI, four-chamber `AppState` store, typed view projections, and flat fallback UI. |
+| `python/verify_parity.py`, `python/curate_event_evidence.py` | Built during event | Team retains IP | Git commits | Independent standard-library Python `Fraction` verifier (`49/49` byte-identical parity cases) and event data curation script. |
+| `scripts/`, `tests/`, `docs/` | Built during event | Team retains IP | Git commits | Node-vs-Python parity runner, private-path scanner, Vitest unit/tamper/event test suites, 3D UI contract, and submission copy. |
+| `public/evidence/event/pulsar-forensics.json` (`230,707 B`) | Generated during event (from Zenodo 4773599) | CC BY 4.0 (source data) | `03c14ea572eeb95ae4a7594a277fd99deb784858ddecb84e571927f3d3d0d16c` | Full 500-node PSR J0740+6620 tables, two-step regridding stages, and common-mixture Hall cut. |
+| `public/evidence/event/cosmo-quintessence.json` (`166,950 B`) | Generated during event (from DESI DR2, Planck, SNe) | Public releases (see `REFERENCES.md`) | `9edb1a750d20607d1d96f88cdc68daba6ddf62bd054ee667652699908151c8c4` | Nuisance-stage proof inputs, certified intervals, and witness curves across all 4 cosmology catalogues. |
+| `public/evidence/event/qcd-phase-boundary.json` (`80,922 B`) | Generated during event (from Koehn/Hebeler inputs) | Team / public band inputs | `bf835365f3da2aad77cd9b2c64e408403fc408f93edc24098ec9f994d92ca941` | Fixed-crust and variable-layer brackets, interval counts, and display EOS/radial profiles. |
+| `public/evidence/event/non-astro-example.json` (`1,891 B`) | Generated during event (from Galton 1886) | Public domain (1886 table) | `9a8bcedb115c1eda1e724474c7fa12d5148bebb37943dc02b3e4a6887ed03785` | 928 child vs mid-parent height pairs on a shared grid for Chamber 4. |
+| Build & test toolchain (`typescript` 7.0.2, `vite` 8.4.2, `vitest` 5.1.2, `@types/node` 22.20.8) | Third-party | MIT / Apache-2.0 | `pnpm-lock.yaml` SHA-256 `e286ee5225191265580d30b756a73b56b0a1b2f0677c40c1f65b6317849e71bb` | Build and test tooling only; the verification engine has zero runtime dependencies. |
 
-| Tool | Provider | Role in this project | Event status |
-|---|---|---|---|
-| Codex / GPT 6.3 Astra | OpenAI | Technical architecture, research tracks, checks of the `2.08` solar-mass arithmetic during kickoff spec finalization. | Event work and pre-event research |
-| Claude Opus 5.5 | Anthropic | Judging and honesty audit of the spec. Implementation of this repository: exact-arithmetic engine, checks, adapters, worker, CLI, Python verifier, tests and documents. | Event work |
-| Claude Fable 5.2 | Anthropic | One review round of narrative and user experience. | Event work |
-| Gemini 4 Neon (through Antigravity) | Google | Final verification pass of the spec, including the `2.08` solar-mass arithmetic. | Event work |
+## 2. Separation of Event Work and Pre-Event Research
 
-The `2.08` solar-mass re-weighting arithmetic was checked by GPT 6.3 Astra and Gemini 4 Neon during kickoff spec finalization. The event deliverables are the fresh TypeScript and Python implementations, the browser checker, the reusable local table tool and the tamper and parity tests.
+The deployed site and test suite depend **only** on the four event-generated files in `public/evidence/event/`. No pre-event code or data file is bundled in this repository.
 
-## 2. Repository items
-
-| Item | Author / tool | Date | Event status | Version / revision | Licence | SHA-256 / lockfile | Purpose / changes |
-|---|---|---|---|---|---|---|---|
-| `README.md`, `HONESTY.md`, `LEDGER.md`, `PRIOR_WORK.md`, `PRIOR_ART_SEARCH.md` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | Commit 1 | Team retains IP (licence not yet chosen) | Git object IDs | Phrase record, honesty charter, provenance, prior work and dated search log. |
-| `src/exact/`, `src/evidence/`, `src/checks/`, `src/adapters/` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object IDs | Exact-integer verification engine (`StarcreamEvidence/v1`). Written from scratch. No code copied from pre-event work. |
-| `src/worker/`, `src/cli/`, `src/app/` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object IDs | Web Worker, Node CLI and application store. They call the same `verify()` function. |
-| `python/verify_parity.py` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object ID | Independent Python verifier. Standard library only. Shares no code with the TypeScript engine. |
-| `tests/` | Team with Claude Opus 5.5 | 2026-12-12 | Event work | See git history | Team retains IP | Git object IDs | Synthetic fixtures, tamper tests (Group A and Group B) and parity tests. The fixtures contain no pre-event data record. |
-| Toolchain (`pnpm`, TypeScript, Vite, Vitest, `@types/node`) | Third-party | 2026-12-12 | Third-party | TypeScript 7.0.2, Vite 8.4.2, Vitest 5.1.2, `@types/node` 22.20.8 (exact pins); all versions in `pnpm-lock.yaml` | MIT / Apache-2.0 (see each package) | `pnpm-lock.yaml` SHA-256 `e286ee5225191265580d30b756a73b56b0a1b2f0677c40c1f65b6317849e71bb` | Build and test only. The engine has zero runtime dependencies. |
-| Runtimes | Third-party | 2026-12-12 | Third-party | Node.js 22.23.2 (native TypeScript type stripping), pnpm 11.28.0, Python 3.15.2 | See each project | Not applicable | Node runs the CLI and the tests. Python runs the independent verifier. |
-
-## 3. Declared inputs
-
-**Status: permission pending.** We copy no pre-event data record into this repository until the organizers permit it. The engine pins the expected byte length and SHA-256 digest of each file in `src/evidence/manifest.ts`, so it can verify the files when they arrive.
-
-| Item | Author / tool | Date | Event status | Version | Licence | SHA-256 | Purpose |
-|---|---|---|---|---|---|---|---|
-| `mass-grid.json` (58,335 B) | Team (from Zenodo 4773599) | Before 2026-12-12 | Pre-event research | Tier 1 | CC BY 4.0 (Fonseca et al. 2021) | `3275a992915c4f3580022ac0202af47fbecdb4b0e48fbc59376044ea503f27b2` | Shared 500-node mass grid and four `pdf_M1` columns. |
-| `mass-joint.json` (61,988 B) | Team (from Zenodo 4773599) | Before 2026-12-12 | Pre-event research | Tier 1 | CC BY 4.0 (Fonseca et al. 2021) | `2c0b1ff7c526065c009cbc9e8520e86a6719d5f5c2e87265b90cff69847cd7e9` | Joint-table enclosures, Hall-cut supply and tails. |
-| `mass-tails.json` (12,935 B) | Team (from Zenodo 4773599) | Before 2026-12-12 | Pre-event research | Tier 1 | CC BY 4.0 (Fonseca et al. 2021) | `1cd3333337fb42cbd27bf6f5297295d0ecf3d242ccda5e3c5c6e3d003a998d06` | Direct tail enclosures (56 values). |
-| `lensing-research.json` (205,049 B) | Team (from COWLS data) | 2026-12-11 | Pre-event research | Tier 1 | Derived from COWLS (MIT); confirm redistribution scope | `e90fbb7d50dc5769e8074258db54202ce30d89949b1c4e63ea242961e7d31f3d` | JWST lens exclusion and fit bounds. |
-| `lensing-localization.json` (18,248 B) | Team (from COWLS data) | 2026-12-11 | Pre-event research | Tier 1 | Derived from COWLS (MIT); confirm redistribution scope | `add96b8ac925c09f6a6c18942c5eb91502618fb31ee6808411ee6fb8bc01e111` | Three-cell localization bounds. |
-| `transverse-response.json` (1,618,540 B) | Team | Before 2026-12-12 | Pre-event research | Tier 2 | Team | `4c866dc8f7600ef0d3f61af35950df60d4297fa5fd0add9f6bdbd43303ef9e09` | Survey-response score intervals. |
-| `mean-40000-0.checked.json` (5,015 B) | Team | Before 2026-12-12 | Pre-event research | Tier 2 | Team | `f1dd74b31455a144ad15f0a18bed937287173bfd0b1925cc3bb4a8ea5b41c9a6` | Fixed-mean score interval. |
-| `range.checked.json` (940 B) | Team | Before 2026-12-12 | Pre-event research | Tier 2 | Team | `d695a138e76d10c192dd814e79acde4c6eadf8f5a64c6cd7373d3c32835d5b10` | Outer score enclosure. |
-
-## 4. Third-party data sources
-
-| Source | Licence | Attribution |
+| Area | Built during the event | Pre-event baseline / dependency |
 |---|---|---|
-| [Zenodo 4773599](https://zenodo.org/records/4773599) | CC BY 4.0 | E. Fonseca et al. (2021). Refined Mass and Geometric Measurements of the High-Mass PSR J0740+6620. Version 1, published 19 May 2021. We extract fields and compute exact bounds; we do not change the archive. |
-| [COWLS](https://github.com/Jammy2211/COWLS_COSMOS_Web_Lens_Survey) | MIT | COSMOS-Web lens survey and JWST credits. |
-| DESI DR2, Pantheon+SH0ES | See each release | Inputs to our own derived bound (Case 3). |
+| Verification engine & parity | Clean-room TypeScript `BigInt` core, Web Worker, CLI, 4-chamber store, Python `Fraction` verifier, tamper/parity tests. | None. |
+| Chamber 1 (Pulsar tables) | Fresh Zenodo 4773599 download, two-step regridding mechanism (`TV < 8 × 10⁻¹⁴`), Step 1/Step 2 repaired marginals, and the common-mixture floor theorem (`3.6250014050%`). | Earlier finding of the `4.1623859519%` averaged-table Hall cut, `3.9189 pp` gap at `2.08 M☉`, and `DMX3.0` per-model value (all independently recomputed from the fresh download). |
+| Chamber 2 (Dark energy) | Full parameter-free canonical quintessence likelihood, global nuisance-space branch-and-bound certificates across 4 catalogues, witness fields, independent audit, and browser `BigInt` nuisance verifier. | None. |
+| Chamber 3 (Dense matter) | Both new equations of state, chiral-EFT band checks, tightened brackets (`[1.584125910098, 1.588]` and `[1.62278007155, 1.638]`), upper-proof partition records (`26,375 + 74` intervals), and browser bracket verifier. | Read-only pre-event Starcream interval ODE library (`integer_intervals.py`, `eos.py`, `validated_tov.py`) used to certify the two new stars offline, and earlier wider baseline brackets (`[1.583394, 1.595]` and `[1.583394, 1.700]`). |
+| Chamber 4 (User tables) | CSV/JSON parser, browser transport & Hall-cut generator, proof export/re-import, and Galton 1886 example. | None. |
+
+Optional golden-vector regression tests (`tests/golden-real.test.ts`) can also verify 8 SHA-256-pinned pre-event JSON records if supplied locally via `STARCREAM_EVIDENCE_DIR`, and skip automatically otherwise.
+
+## 3. AI Tooling Disclosure
+
+We used AI coding and research assistants under human direction throughout the event. The team directs all research questions, reviews all outputs, and takes responsibility for the final code and claims.
+
+- **GPT 6.3 Astra (OpenAI):** Pulsar regridding forensics, global canonical-quintessence branch-and-bound proofs, dense-matter EOS construction and partition proofs, and the final 3D visual layer.
+- **Claude Opus 5.5 (Anthropic):** Clean-room TypeScript engine, Web Worker, CLI, four-chamber store, independent Python parity verifier, and independent adversarial verification of both physics studies.
+- **Gemini 4 Neon (Google):** Architecture coordination, verification review, and editorial cleanup.
+
+## 4. Third-Party Data Sources
+
+Full citations and licences are listed in [`REFERENCES.md`](REFERENCES.md). All raw public datasets (Zenodo 4773599, DESI DR2, Pantheon+, DES-Dovekie, Union3.1, Planck PR3, Koehn et al. 2024, Galton 1886) are credited to their respective authors and collaborations.
