@@ -5,6 +5,7 @@ import {
 } from "three";
 import type { Group, PerspectiveCamera, WebGLRenderer } from "three";
 import { orbitSky } from "./space.ts";
+import { progressIn } from "../app/journey.ts";
 import { CHAMBERS } from "../app/state.ts";
 import { finish, randomSequence, surface } from "./optics.ts";
 import type { Optics } from "./optics.ts";
@@ -157,7 +158,9 @@ function bench(parent: Group, o: Optics) {
     cylinder(stop, o.lacquer, 0.197, 0.032, [0, 0.132, 0]);
     for (let j = 0; j <= i; j++) block(stop, o.inlay, [0.021, 0.008, 0.167], [(j - i / 2) * 0.063, 0.15, 0]);
     machine(stop, true);
-    return ring(stop, o.light, 0.18, 0.012, 0.15, 0.014, 48);
+    const active = ring(stop, o.light, .18, .012, .15, .014, 48);
+    const seal = ring(stop, o.light, .235, .018, .158, .008, 64);
+    return { active, seal };
   });
   return markers;
 }
@@ -186,6 +189,12 @@ export function world(scene: Scene, o: Optics) {
       uniform float uDay;
       void main() {
         vec2 uv = coord;
+        vec3 cosmic = texture2D(spaceMap,uv*.925+.0375+parallax).rgb/.68;
+        if(uSpace >= 1.) {
+          gl_FragColor = vec4(cosmic*cosmic,1.);
+          ${finish}
+          return;
+        }
         vec2 d = vec2(1.65)/size;
         vec3 color = texture2D(image, uv).rgb * .17;
         color += .12 * (texture2D(image,uv+d*vec2(.82,.29)).rgb + texture2D(image,uv+d*vec2(-.82,-.29)).rgb);
@@ -204,7 +213,6 @@ export function world(scene: Scene, o: Optics) {
         color += vec3(.004,.013,.022)*horizon;
         color *= 1.-.56*exp(-8.*length((uv-vec2(.61,.63))*vec2(1.7,.84)));
         color *= .38+.62*smoothstep(-.12,.72,uv.y);
-        vec3 cosmic = texture2D(spaceMap,uv*.925+.0375+parallax).rgb/.68;
         gl_FragColor = vec4(mix(color,cosmic*cosmic,uSpace),1.);
         ${finish}
       }`,
@@ -241,14 +249,16 @@ export function world(scene: Scene, o: Optics) {
       }
       const shadows = renderer.shadowMap.enabled;
       renderer.shadowMap.enabled = false;
-      if (uSpace.value>0) orbit.capture(renderer,camera);
+      if (uSpace.value>0) orbit.capture(renderer,camera,camera.aspect);
       parallax.value.set(.026*Math.sin(camera.rotation.y), .024*Math.sin(camera.rotation.x+.38));
-      renderer.setRenderTarget(backdrop);
-      renderer.render(distant,camera);
-      renderer.setRenderTarget(null);
+      if (uSpace.value<1) {
+        renderer.setRenderTarget(backdrop);
+        renderer.render(distant,camera);
+        renderer.setRenderTarget(null);
+      }
       renderer.shadowMap.enabled = shadows;
     },
-    set(day: number, chamber: string, space: number) {
+    set(day: number, chamber: string, space: number, progress: number) {
       uSpace.value = space;
       cold.intensity = 1.51 * space;
       o.day.value = day;
@@ -264,7 +274,10 @@ export function world(scene: Scene, o: Optics) {
       key.intensity += .63*space;
       scene.environmentIntensity -= .047*space;
       fill.intensity = 0.28 + 0.35 * day;
-      markers.forEach((m, i) => { m.visible = CHAMBERS[i]!.id === chamber; });
+      markers.forEach((m, i) => {
+        m.active.visible = CHAMBERS[i]!.id === chamber;
+        m.seal.visible = progressIn(progress, i) === 15;
+      });
     },
     dispose() { orbit.dispose(); key.shadow.dispose(); backdrop.dispose(); release(distant); },
   };

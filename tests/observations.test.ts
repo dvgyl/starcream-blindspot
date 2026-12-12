@@ -15,6 +15,9 @@ describe("Pinned offline records", () => {
   });
   it("preserves the sign and all six certified decimal places", () => {
     const p = supplement.catalogs.Pantheon;
+    expect(p.cpl[0]).toBe(1412471918);
+    expect(p.witness).toBe(1412312120);
+    expect(p.ceiling).toBe(p.witness - p.cpl[0]);
     expect(millionths(p.ceiling)).toBe("−0.159798");
     expect(millionths(p.difference)).toBe("−0.323917");
     expect(p[2].gap).toEqual([1864994, 2154552]);

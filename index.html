@@ -10,7 +10,21 @@
   </head>
   <body>
     <header class="mast">
-      <div class="wordmark">starcream</div>
+      <div class="identity">
+        <div class="wordmark">starcream</div>
+        <button id="journey" aria-haspopup="dialog" aria-controls="atlas" title="Open the star atlas">
+          <svg viewBox="0 0 24 24"><path d="M12 1c1.5 8 3 9.5 11 11-8 1.5-9.5 3-11 11C10.5 15 9 13.5 1 12 9 10.5 10.5 9 12 1Z"/><circle cx="19.7" cy="4.5" r="1"/></svg>
+          <span>Journey</span>
+        </button>
+      </div>
+      <section id="mission" aria-label="Current task" hidden>
+        <button id="task" aria-controls="hint">
+          <i aria-hidden="true"></i><span id="task-copy" aria-live="polite" aria-atomic="true"></span>
+          <svg class="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.6c-1.1 1.5-2.1 1.1-2.1 3M12 16.8h.02"/></svg>
+          <svg class="forward" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></svg>
+        </button>
+        <p id="hint" class="flyout" hidden></p>
+      </section>
       <div class="room-picker">
         <button id="previous-room" aria-label="Previous chamber" title="Previous chamber"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
         <button id="room-menu" aria-expanded="false" aria-controls="chambers"><span>Pulsar</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -80,6 +94,14 @@
           <section id="controls" aria-label="Instrument controls"></section>
           <section id="inspection" aria-label="Inspection"></section>
         </aside>
+        <section id="puzzle" aria-label="Move a gold unit" hidden>
+          <div class="moves">
+            <button id="undo" title="Undo move" aria-label="Undo move"><svg viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2"/></svg></button>
+            <span id="move-count" aria-live="polite"></span>
+            <button id="restart" title="Reset puzzle" aria-label="Reset puzzle"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7m-2-7V4m0 7 7-1"/></svg></button>
+          </div>
+          <div id="tokens" role="group" aria-label="Blue and gold units per column"></div>
+        </section>
         <div class="dock">
           <button id="inspect-shortcut" aria-label="Inspect" title="Inspect"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6M7.5 10h5m-2.5-2.5v5"/></svg></button>
           <div class="stepper">
@@ -115,9 +137,24 @@
         <aside class="notes" aria-label="Scope and limits"><ul id="honesty"></ul></aside>
       </section>
     </main>
+    <dialog id="atlas" aria-labelledby="atlas-name">
+      <header>
+        <div class="wordmark">starcream</div>
+        <button id="close-atlas" aria-label="Close star atlas" autofocus><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </header>
+      <div class="map-title">
+        <h2 id="atlas-name">Star atlas</h2>
+        <p id="atlas-progress"></p>
+      </div>
+      <nav id="destinations" aria-label="Destinations"></nav>
+      <footer>
+        <button id="begin"><span>Begin journey</span><svg viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
+        <button id="free">Free exploration</button>
+      </footer>
+    </dialog>
     <dialog id="workbench" aria-labelledby="proof-title">
       <header>
-        <h2 id="proof-title">Proof</h2>
+        <h2 id="proof-title">Proof workbench</h2>
         <button id="close-proof" aria-label="Close workbench"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
       </header>
       <div id="proof-content"></div>

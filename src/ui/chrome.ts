@@ -35,10 +35,10 @@ export function shortcuts(read: () => FrameInput, actions: ObservatoryActions, p
     if (read().instrument.inspecting) panel.set({ inspecting: false });
   }
   document.addEventListener("pointerdown",e => {
-    if (e.target instanceof Element && !e.target.closest(".flyout,.room-picker,.utility,.dock,#observatory canvas")) close();
+    if (e.target instanceof Element && !e.target.closest(".flyout,.room-picker,.utility,.dock,#mission,#atlas,#journey,#puzzle,#observatory canvas")) close();
   });
   document.addEventListener("keydown",e => {
-    if (el<HTMLDialogElement>("workbench").open || e.key !== "Escape") return;
+    if (el<HTMLDialogElement>("workbench").open || el<HTMLDialogElement>("atlas").open || e.key !== "Escape") return;
     const active = menus.find(([,panel]) => !el(panel).hidden);
     close();
     if (active) control(active[0]).focus();
@@ -112,7 +112,7 @@ export function headline(input: FrameInput) {
     if (f) {
       const value = (f.mark<0?"−":"+")+Math.abs(f.mark).toFixed(2);
       hero(context,value, f.capped ? "Δχ² · reference" : "Δχ² · witness",
-        f.extra ? "Offline · Replay pending" : "");
+        f.extra ? "Distance model · Audited offline" : "");
     } else hero(context,"Checking…","");
     count = 3;
     n = [0,2,1].indexOf(i.slope);

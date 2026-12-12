@@ -1,4 +1,5 @@
 import type { FrameInput } from "../app/instrument.ts";
+import { readingNumber as number } from "../app/journey.ts";
 import { field, nearest, stellar } from "../app/observations.ts";
 import type { PanelActions } from "./controls.ts";
 import { control, el, label, text } from "./presentation.ts";
@@ -27,7 +28,14 @@ function setup(input: FrameInput, actions: PanelActions) {
   range.id = "scrub";
   range.setAttribute("aria-label", titles[room]);
   range.min = "0";
-  range.oninput = () => actions.set({ probe: Number(range.value) / Number(range.max) });
+  let dragging = false;
+  range.onpointerdown = () => { dragging = true; };
+  range.onlostpointercapture = range.onpointercancel = range.onpointerup = () => { dragging = false; };
+  range.onkeydown = () => { dragging = false; };
+  range.oninput = () => {
+    const ratio = Number(range.value) / Number(range.max);
+    actions.set({ probe: dragging ? actions.snap(ratio) : ratio });
+  };
   toggle.onclick = () => {
     actions.click();
     actions.set({ inspecting: !!card.hidden });
@@ -50,7 +58,6 @@ function setup(input: FrameInput, actions: PanelActions) {
 }
 
 function fraction(n: number) { return Number.isFinite(n) ? (100 * n).toFixed(4) + "%" : "—"; }
-function number(n: number) { return Number.isFinite(n) ? String(Number(n.toPrecision(6))) : "Outside plot range"; }
 
 function read(rangeSize: number, at: number, name: string, data: string, note: string) {
   const range = el<HTMLInputElement>("scrub");

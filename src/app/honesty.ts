@@ -35,7 +35,7 @@ export const HONESTY: Readonly<Record<ChamberId, ChamberHonesty>> = Object.freez
       "The comparison is against the best CPL (w0-wa) fit only.",
       "These are chi2 comparisons. No sigma level and no p-value follow.",
       "Pantheon+, DES-Dovekie and Union3.1 share supernovae. Do not combine the rows.",
-      "For Pantheon+ the certified interval does not fix the sign of canonical minus CPL.",
+      "For Pantheon+ the original browser certificate leaves the sign of canonical minus CPL open. The separate offline bounds apply to a point-redshift distance model. The uncapped switch ends within a bin at z = 0.295.",
     ],
   },
   qcd: {

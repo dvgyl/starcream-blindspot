@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hintMove, move, practiceTable, puzzle } from "../../src/app/journey.ts";
 import { EVENT_RECIPES } from "../../src/adapters/recipes.ts";
 import type { RecipeName } from "../../src/adapters/recipes.ts";
 import { userTablesPayload } from "../../src/adapters/user-tables.ts";
@@ -108,6 +109,19 @@ describe("TypeScript BigInt, Rust WebAssembly and Python Fraction", () => {
     const r = await compare(request(doc(documentBytes("transport", table))));
     expect(r.values.nodes).toBe("5000");
   });
+
+  for (let level = 0; level < 3; level++) {
+    it("rechecks every move in practice " + (level + 1) + " in all three engines", async () => {
+      let board = puzzle(level);
+      for (let n = 0; n <= level + 1; n++) {
+        const table = userTablesPayload(practiceTable(board), "json");
+        const result = await compare(request(doc(documentBytes("transport", table))));
+        expect(result.verdict).toBe(n > level ? "fits" : "excluded");
+        const hint = hintMove(board);
+        if (hint) board = move(board, hint.from, hint.to);
+      }
+    });
+  }
 
   it("preserves exact JSON exponents, negative grid values and long decimals", async () => {
     const data = '{"unit":"m","x":[-4,-0.2,0,7.9e8],"a":[3e-130,1.000000000000000000000000000000001,0,0],"b":[0,2,8e23,1]}';

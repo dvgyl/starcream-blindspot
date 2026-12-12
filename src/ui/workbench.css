@@ -3,7 +3,8 @@ body:has(#workbench[open]) { overflow: hidden; }
   width: min(510px,100%); letter-spacing: -.013em; color: var(--ink);
   background: linear-gradient(145deg,#a8c1f007,transparent 34%),color-mix(in srgb,var(--paper) 87%,transparent);
   backdrop-filter: blur(38px) saturate(.72); padding: 0; overflow: hidden;
-  border: 0; border-left: 1px solid var(--edge); box-shadow: -24px 0 80px #0003;
+  border: 0; border-left: 1px solid var(--edge);
+  box-shadow: inset 1px 0 0 #f5c57655, inset 5px 0 20px #c48d3809, -24px 0 80px #0003;
   max-height: 100dvh; height: 100dvh; max-width: 100%; margin: 0 0 0 auto;
   --pad: clamp(18px,3.2vw,35px);
   font-size: 15px; line-height: 1.55; overflow-wrap: anywhere;

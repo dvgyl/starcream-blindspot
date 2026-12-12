@@ -56,6 +56,20 @@ export class Foley {
     this.click(0.43, 0.79);
   }
 
+  reward(step: number): void {
+    const tone = [392, 440, 523.25, 587.33][step % 4]!;
+    for (const [i, ratio] of (step % 4 === 3 ? [1, 1.5, 2, 2.5] : [1, 1.5]).entries()) {
+      this.#partial(tone * ratio, .18 / (1 + .32 * i), .92, .1 * i);
+      this.#partial(tone * ratio * 2.01, .033, .72, .1 * i + .009);
+    }
+  }
+
+  travel(): void {
+    this.#partial(115, .15, .78, 0, 2.01);
+    this.#partial(226, .068, 1.14, .06, 1.99);
+    this.#partial(448, .045, 1.4, .13, 1.51);
+  }
+
   glass(): void {
     for (const [i, hz] of [2350, 3078, 4210, 5318].entries()) {
       this.#partial(hz, 0.11 / (1 + i * 0.5), 0.52 - i * 0.06, i * 0.017);

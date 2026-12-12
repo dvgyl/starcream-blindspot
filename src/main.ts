@@ -1,4 +1,5 @@
 import "./ui/site.css";
+import { detent } from "./app/journey.ts";
 import { createAppStore, tamperAvailable } from "./app/state.ts";
 import type { ChamberId } from "./app/state.ts";
 import type { FrameInput, Instrument, Observatory, ObservatoryActions } from "./app/instrument.ts";
@@ -12,6 +13,7 @@ import { inspect } from "./ui/inspection.ts";
 import { flyout, headline, shortcuts } from "./ui/chrome.ts";
 import { advance, configure } from "./ui/controls.ts";
 import type { PanelActions } from "./ui/controls.ts";
+import { journey } from "./ui/journey.ts";
 import { drawer } from "./ui/workbench.ts";
 import { control, el, showEvidence, showWheel, text } from "./ui/presentation.ts";
 
@@ -41,7 +43,7 @@ let last: FrameInput | undefined;
 let supplement: Observations | undefined;
 
 function frame(): FrameInput {
-  return { app: store.getState(), view: store.view(), instrument, observations: supplement };
+  return { journey: game.state, app: store.getState(), view: store.view(), instrument, observations: supplement };
 }
 
 function notice(message = "") {
@@ -61,7 +63,10 @@ const panel: PanelActions = {
     } else render();
   },
   click() { sound.click(); },
+  snap(probe) { return detent(frame(), probe); },
+  leaveJourney() { if (game.state.step >= 0 || game.state.atlas) game.exit(); },
   load(file) {
+    panel.leaveJourney();
     notice();
     flyout();
     instrument = { ...instrument, inspecting: false, common: false, probe: 0 };
@@ -72,16 +77,11 @@ const panel: PanelActions = {
 
 const actions: ObservatoryActions = {
   inspect(probe) {
-    const chamber = store.getState().chamber;
-    if (chamber === "pulsar") {
-      const cuts = instrument.common ? [229, 457, 228, 458] : [233, 457, 232, 458];
-      const nearest = cuts.find(n => Math.abs(n - probe * 499) < 3.2);
-      probe = (nearest ?? Math.round(probe * 499)) / 499;
+    if (game.state.board) {
+      game.token(Math.round(probe * (game.state.board.blue.length - 1)));
+      return;
     }
-    if (chamber === "cosmology") {
-      const gate = (store.getState().cosmoCatalog === "Pantheon" ? .295 : .51) / .7;
-      if (Math.abs(probe - gate) < .013) probe = gate;
-    }
+    probe = panel.snap(probe);
     flyout("adjustments");
     panel.set({ probe, inspecting: true });
   },
@@ -93,7 +93,9 @@ const actions: ObservatoryActions = {
     instrument = { ...instrument, common: false, inspecting: false };
     store.setTampered(!state.tampered);
   },
+  token(index, to) { game.token(index, to); },
   select(chamber) {
+    panel.leaveJourney();
     flyout();
     if (store.getState().chamber === chamber && !store.getState().imported) return;
     sound.shift();
@@ -115,9 +117,12 @@ async function start(input: FrameInput) {
   if (preparing || scene || preferFlat || input.app.verdicts.primary?.status !== "done") return;
   preparing = true;
   try {
+    // Give the browser a frame to paint the first verdict before it loads Three.js.
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    if (preferFlat) return;
     const { createObservatory } = await import("./observatory/index.ts");
     if (preferFlat) return;
-    scene = await createObservatory(el("observatory"), anchors, frame(), actions);
+    scene = await createObservatory(el("observatory"), anchors, frame(), actions, store.view);
     if (preferFlat) { scene.dispose(); scene = undefined; }
     render();
   } catch (error) {
@@ -125,13 +130,18 @@ async function start(input: FrameInput) {
   } finally { preparing = false; }
 }
 
+const game = journey(store, sound, {
+  read: frame, draw: render, preference, centre: () => scene?.reset(),
+  instrument(next) { instrument = next; },
+});
 const workbench = drawer(store,frame,panel);
 
 function render() {
-  const input = frame();
+  let input = frame();
+  if (game.record(input) !== input.journey) input = frame();
   const { app } = input;
   const flat = !scene;
-  if (last?.app === app && last.observations === supplement && last.instrument.probe !== instrument.probe
+  if (last?.app === app && last.journey === input.journey && last.observations === supplement && last.instrument.probe !== instrument.probe
     && last.instrument.inspecting === instrument.inspecting && last.instrument.common === instrument.common) {
     inspect(input, panel);
     if (flat) showDiagram(input);
@@ -173,6 +183,7 @@ function render() {
     anchors.wheel.hidden = !tamperAvailable(app) || !!app.imported;
     showDiagram(input);
   }
+  game.refresh(input);
   configure(store, input, panel);
   headline(input);
   inspect(input, panel);

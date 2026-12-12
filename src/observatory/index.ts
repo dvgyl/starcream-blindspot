@@ -4,6 +4,9 @@ import {
 } from "three";
 import type { Object3D } from "three";
 import type { Anchors, FrameInput, Observatory, ObservatoryActions } from "../app/instrument.ts";
+import type { AppStore, ChamberView } from "../app/state.ts";
+import { balance } from "./balance.ts";
+import { skyAtlas } from "./atlas.ts";
 import { carriage, tracks } from "./carriage.ts";
 import type { Apparatus, Builder } from "./carriage.ts";
 import { clamp, ease, FramePacer } from "./motion.ts";
@@ -21,6 +24,7 @@ const yaw = { pulsar: 0.143, cosmology: -0.105, qcd: 0.115, tables: 0.168 };
 
 const mountRails: Builder = (root, optics, input) => {
   const view = input.view;
+  if (input.journey?.board && view?.chamber === "tables") return balance(root, optics, input, input.journey.board);
   if (view?.chamber === "qcd") return qcd(root, optics, input, view);
   if (view?.chamber === "cosmology") return cosmology(root, optics, input);
   if (view?.chamber === "pulsar" || view?.chamber === "tables") return transport(root, optics, input, view);
@@ -29,11 +33,14 @@ const mountRails: Builder = (root, optics, input) => {
 };
 
 function needsSwap(a: FrameInput, b: FrameInput): boolean {
+  if (a.journey?.board || b.journey?.board) {
+    return a.journey?.step !== b.journey?.step || !!a.journey?.board !== !!b.journey?.board;
+  }
   return a.app.chamber !== b.app.chamber || a.view !== b.view;
 }
 
 export async function createObservatory(
-  host: HTMLElement, anchors: Anchors, initial: FrameInput, actions: ObservatoryActions, build: Builder = mountRails,
+  host: HTMLElement, anchors: Anchors, initial: FrameInput, actions: ObservatoryActions, readView: AppStore["view"],
 ): Promise<Observatory> {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -55,6 +62,7 @@ export async function createObservatory(
   const rail = new Group();
   scene.add(rail);
   const wheel = proofWheel(rail, optics);
+  const atlas = skyAtlas();
 
   let current = initial;
   let day = Number(initial.instrument.daylight);
@@ -81,9 +89,15 @@ export async function createObservatory(
   const focus = { x: yaw[current.app.chamber], y: pitch[current.app.chamber], zoom: 1 };
   const goal = { ...focus };
 
+  // Reuse only the instruments for pinned records. Local tables and practice
+  // boards own their geometry until the next change of instrument.
+  const prepared = new Map<ChamberView, Apparatus>();
   function install(input: FrameInput): Apparatus {
-    const root = carriage();
-    const next = build(root, optics, input);
+    const view = input.view;
+    const next = (view && prepared.get(view)) ?? mountRails(carriage(), optics, input);
+    if (view && (view.chamber !== "tables" || input.app.userTables.status === "example")) {
+      prepared.set(view, next);
+    }
     scene.add(next.root);
     next.sync(input);
     return next;
@@ -91,6 +105,10 @@ export async function createObservatory(
 
   function retire(a: Apparatus | undefined) {
     if (!a) return;
+    if (!disposed && [...prepared.values()].includes(a)) {
+      a.root.removeFromParent();
+      return;
+    }
     a.dispose?.();
     release(a.root);
   }
@@ -153,6 +171,12 @@ export async function createObservatory(
     const dt = pacer.take(now);
     if (dt === 0) { raf = requestAnimationFrame(draw); return; }
     const reduced = current.instrument.reduced;
+    if (current.journey?.atlas) {
+      renderer.toneMappingExposure = 1;
+      atlas.render(renderer, width, height, ratio, current.journey, dt, reduced);
+      if (!reduced) raf = requestAnimationFrame(draw);
+      return;
+    }
     const moving = transition < 1;
     const approach = reduced ? 1 : 1 - Math.exp(-dt * 13.5);
     const nextDay = Number(current.instrument.daylight);
@@ -172,7 +196,7 @@ export async function createObservatory(
     if (!reduced) seconds += dt;
     optics.time.value = seconds;
     if (lighting || pending) {
-      room.set(day, current.app.chamber, space);
+      room.set(day, current.app.chamber, space, current.journey?.progress ?? 0);
       renderer.toneMappingExposure = 1.0 - 0.15 * day - .05 * space;
     }
     setCamera();
@@ -221,14 +245,21 @@ export async function createObservatory(
     canvas.style.cursor = "grabbing";
   }
 
+  function railPosition(event: PointerEvent) {
+    if (!device.rail) return 0;
+    const [a, b] = device.rail;
+    const x0 = project(a).x;
+    const x1 = project(b).x;
+    const x = event.clientX - canvas.getBoundingClientRect().left;
+    return Math.abs(x1 - x0) > 1 ? clamp((x - x0) / (x1 - x0)) : 0;
+  }
+
   function move(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointer) return;
     if (drag.handle?.kind === "probe" && device.rail) {
-      const [a, b] = device.rail;
-      const x0 = project(a).x;
-      const x1 = project(b).x;
-      const x = event.clientX - canvas.getBoundingClientRect().left;
-      if (Math.abs(x1 - x0) > 1) actions.inspect(clamp((x - x0) / (x1 - x0)));
+      actions.inspect(railPosition(event));
+    } else if (drag.handle?.kind === "token") {
+      if (Math.abs(event.clientX - drag.x)>5) device.drag?.(drag.handle.direction, railPosition(event));
     } else {
       goal.x = clamp(drag.ax - (event.clientX - drag.x) * 0.0045, -0.81, 0.81);
       goal.y = clamp(drag.ay + (event.clientY - drag.y) * 0.0032, 0.16, 0.89);
@@ -241,11 +272,22 @@ export async function createObservatory(
     const d = drag;
     drag = undefined;
     canvas.style.cursor = "";
+    if (d.handle?.kind === "token" && current.journey?.board) {
+      const from = d.handle.direction;
+      device.drag?.(from, undefined);
+      if (event.type === "pointerup") {
+        const to = Math.round(railPosition(event) * (current.journey.board.gold.length - 1));
+        if (Math.abs(event.clientX - d.x) <= 6) actions.token(from);
+        else if (from !== to) actions.token(from, to);
+      }
+      wake();
+      return;
+    }
     if (event.type !== "pointerup" || !d.handle || Math.hypot(event.clientX - d.x, event.clientY - d.y) > 6) return;
     const { kind, direction } = d.handle;
     if (kind === "proof") actions.proof();
     else if (kind === "step") actions.step(direction);
-    else if (kind !== "probe") actions.select(kind);
+    else if (kind !== "probe" && kind !== "token") actions.select(kind);
   }
 
   function zoom(amount: number) {
@@ -285,9 +327,10 @@ export async function createObservatory(
     observer.disconnect();
     canvas.removeEventListener("webglcontextlost", lose);
     document.removeEventListener("visibilitychange", visibility);
-    retire(device);
-    retire(previous);
+    for (const instrument of new Set([device, previous, ...prepared.values()])) retire(instrument);
+    prepared.clear();
     release(scene);
+    atlas.dispose();
     room.dispose();
     optics.dispose();
     renderer.dispose();
@@ -298,12 +341,30 @@ export async function createObservatory(
 
   try {
     device = install(initial);
-    room.set(day, current.app.chamber, space);
+    room.set(day, current.app.chamber, space, current.journey?.progress ?? 0);
     resize();
     setCamera();
     wheel.frame(initial, 1);
     device.frame(1, 0);
-    await renderer.compileAsync(scene, camera);
+    // Draw the other instruments once on the detached canvas. This uploads
+    // their geometry before a chamber change. No check runs for these views.
+    for (const chamber of ["pulsar", "cosmology", "qcd", "tables"] as const) {
+      if (chamber === initial.app.chamber) continue;
+      if (chamber === "tables" && initial.app.userTables.status !== "example") continue;
+      const view = readView(chamber);
+      if (!view) continue;
+      const app = { ...initial.app, chamber, verdicts: {} };
+      install({ ...initial, app, view });
+    }
+    await Promise.all([renderer.compileAsync(scene, camera), atlas.compile(renderer)]);
+    atlas.prepare(renderer, width, height, ratio);
+    room.backdrop(renderer, camera);
+    renderer.render(scene, camera);
+    for (const spare of prepared.values()) {
+      if (spare !== device) spare.root.removeFromParent();
+    }
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
     if (context.isContextLost()) throw new Error("WebGL context lost.");
     host.prepend(canvas);
     observer.observe(host);
@@ -325,10 +386,12 @@ export async function createObservatory(
 
   return {
     update(input) {
+      if (input.journey?.atlas && !current.journey?.atlas) atlas.reset();
       const swap = needsSwap(input, current);
       const change = input.app.chamber !== current.app.chamber;
       current = input;
       if (swap) {
+        drag = undefined;
         retire(previous);
         previous = device;
         device = install(input);

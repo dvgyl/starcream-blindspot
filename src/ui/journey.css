@@ -1,0 +1,137 @@
+.identity { display: flex; align-items: center; gap: clamp(12px, 1.9vw, 40px); justify-self: start; }
+#journey { padding: 0 8px; font-size: 14px; font-weight: 450; letter-spacing: -.017em; gap: 7px; }
+#journey svg { color: var(--gold); width: 17px; height: 17px; fill: var(--gold); stroke-width: 1; transition: rotate .5s ease; }
+#journey:hover svg { rotate: 90deg; }
+[data-playing] .room-picker, [data-puzzle] .dock { display: none; }
+#mission { position: relative; justify-self: center; min-width: 0; }
+#task { gap: 13px; border-radius: 50px; font-size: 15px; letter-spacing: -.023em; font-weight: 460; padding: 0 13px; }
+#task.won { color: var(--gold); background: var(--frost); box-shadow: 0 0 0 1px var(--edge), 0 0 35px #ebbd6322; }
+#task.won .question, #task:not(.won) .forward { display: none; }
+#task .question { color: var(--soft); width: 17px; }
+#task i,.map-stars { display: flex; gap: 5px; align-items: center; }
+#task i b, .map-stars b { display: block; background: currentColor; height: 4px; width: 4px; border-radius: 50%; opacity: .36; }
+#task i .lit, .map-stars .lit { opacity: 1; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+#task i .now { opacity: 1; outline: 1px solid currentColor; outline-offset: 2px; }
+#hint { top: 105%; left: 50%; transform: translateX(-50%); padding: 15px 19px; width: min(calc(100vw - 38px), 315px); border-radius: 17px; color: var(--ink); font-size: 14px; line-height: 1.5; }
+.dock button.cue { color: var(--gold); background: color-mix(in srgb,var(--gold) 10%,transparent); }
+.dock .cue:not([aria-pressed=true]) { box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--gold) 43%,transparent); }
+#puzzle { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--air); display: grid; justify-items: center; gap: 5px; }
+.moves { display: flex; align-items: center; border-radius: 25px; background: var(--frost); font-size: 13px; letter-spacing: -.01em; }
+.moves span { display: inline-block; min-width: 72px; text-align: center; }
+.moves button { padding: 0; opacity: .89; }
+.moves button[disabled] { opacity: .46; }
+#tokens { display: grid; gap: 4px; grid-template-columns: repeat(var(--columns),1fr); padding: 6px; background: var(--frost); border: 1px solid var(--fine-glass); border-radius: 23px; backdrop-filter: blur(20px); }
+#tokens button { width: clamp(45px,4.3vw,70px); font: 500 15px/1 var(--display); font-variant-numeric: tabular-nums; padding: 8px 0; flex-direction: column; gap: 7px; border-radius: 17px; }
+#tokens span { color: #90dfff; }
+[data-light=day] #tokens span { color: #055074; }
+#tokens b { font-weight: 550; color: var(--gold); }
+#tokens button:disabled { opacity: 1; }
+#tokens button:is(:hover:not(:disabled),[aria-pressed=true],.guide) { background-color: var(--fine-glass); }
+#tokens button:is([aria-pressed=true],.guide) { outline: 1px solid var(--gold); }
+[data-atlas] { overflow: hidden; }
+[data-atlas] #stage { height: 100dvh; min-height: 0; }
+[data-atlas] .mast, [data-atlas] #stage > :not(#observatory), [data-atlas] #observatory > :not(canvas) { visibility: hidden; }
+#atlas {
+  --gold: #f2c47a; --ink: #f7f6f4; --soft: #d5d9e1;
+  margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  font-family: var(--display); background: transparent; border: none; color: var(--ink); padding: 0;
+  overflow: hidden; isolation: isolate;
+}
+#atlas::backdrop { background: transparent; }
+#atlas .wordmark, #free { position: relative; isolation: isolate; }
+/* The stars can pass directly behind a label. Shade only the text area. */
+[data-view="3d"] #atlas :is(.wordmark, .map-title, .map-node strong, #free)::before {
+  content: "";
+  position: absolute;
+  inset: -4px -8px;
+  z-index: -1;
+  background: #040813c2;
+  box-shadow: 0 0 16px 5px #040813bf;
+  border-radius: 12px;
+  filter: blur(5px);
+}
+#atlas header { position: absolute; inset: calc(var(--air) - 6px) var(--gutter) auto; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+#close-atlas { border-radius: 50%; background: #fdf7ea0d; }
+.map-title { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); text-align: center; white-space: nowrap; }
+.map-title h2 { font-size: clamp(40px,4.1vw,76px); font-weight: 390; line-height: 1.1; letter-spacing: -.055em; }
+#atlas-progress { font-size: 14px; color: var(--soft); margin-top: 10px; letter-spacing: -.016em; font-variant-numeric: tabular-nums; }
+.map-node {
+  position: absolute; display: block; transform: translate(-50%,-50%);
+  width: min(23vw,calc(var(--radius) * 3.8)); height: calc(var(--radius) * 2.8);
+  border-radius: 50%; text-align: center; font-size: clamp(17px, 1.43vw, 32px);
+  isolation: isolate; -webkit-tap-highlight-color: transparent;
+}
+.map-node strong { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); letter-spacing: -.032em; white-space: nowrap; font-weight: 440; text-shadow: 0 1px 8px #000b; }
+.map-stars { position: absolute; top: calc(100% + 1.33em + 12px); left: 50%; transform: translateX(-50%); gap: 7px; }
+.map-stars b { opacity: .57; height: 5px; width: 5px; }
+.map-node[data-cleared=true] strong { color: var(--gold); }
+#atlas footer { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 1px; position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%); }
+#begin { border-radius: 30px; padding: 0 23px; height: 51px; font-weight: 520; font-size: 15px; letter-spacing: -.022em; background: #faf4e8; color: #161823; gap: 18px; white-space: nowrap; }
+#begin:hover { background: #f2c47a; color: #161823; }
+#free { font-size: 14px; color: var(--soft); letter-spacing: -.018em; white-space: nowrap; }
+#free:hover { color: var(--gold); }
+#atlas :is(.map-title,footer,.map-node,header) { transition: opacity .25s, color .24s; }
+#atlas.leaving :is(.map-title,footer,.map-node,header) { opacity: 0; pointer-events: none; }
+[data-view=flat] #atlas { background: radial-gradient(ellipse farthest-corner at 70% 37%,#3d3f6d40,transparent),#060916; }
+.flat-world { display: none; }
+[data-view=flat] .flat-world {
+  display: block; position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%;
+  height: calc(var(--radius) * 1.7); aspect-ratio: 1;
+  color: #72ceff; background: radial-gradient(circle at 70% 30%, white, currentColor 15%, #151f38 60%, #060916);
+  box-shadow: 0 0 calc(var(--radius) * .7) color-mix(in srgb,currentColor 42%,transparent),inset -2px 1px 3px currentColor;
+}
+.map-node:nth-child(2) .flat-world { color: #f19a61; }
+.map-node:nth-child(3) .flat-world { color: #a98bea; }
+.map-node:nth-child(4) .flat-world { color: #ebce6a; }
+.flat-world::after { content: ""; position: absolute; inset: 32% -33%; transform: rotate(-21deg); border-radius: 50%; border: 1px solid currentColor; }
+@media (max-width: 965px) {
+  #journey { padding: 0; }
+  .identity { gap: 12px; }
+  #task { padding-inline: 5px; gap: 8px; font-size: 14px; }
+}
+@media (max-width: 819px) {
+  #mission { grid-row: 2; grid-column: 1/-1; }
+  #journey { font-size: 13px; gap: 5px; }
+  #task { padding-inline: 14px; gap: 10px; max-width: 91vw; }
+  #tokens button { width: 44px; font-size: 14px; }
+  [data-puzzle] #open-proof { bottom: calc(var(--air) + 122px); }
+  #hint { top: calc(100% + 4px); font-size: 13px; padding: 10px 16px; }
+  [data-playing] #stage.inspecting #adjustments { top: 117px; max-height: calc(100svh - 222px); }
+}
+@media (max-width: 699px), (max-aspect-ratio: 1.04) {
+  .map-title { top: 9.2%; }
+  .map-title h2 { font-size: clamp(30px, 5vw, 52px); }
+  .map-node { width: 41vw; font-size: clamp(15px, 3vw, 22px); height: calc(var(--radius) * 2.6); }
+  .map-stars { top: calc(100% + 1.3em + 8px); }
+  #atlas footer { bottom: 2.2%; }
+  #atlas-progress { margin-top: 5px; font-size: 13px; }
+  #begin { height: 45px; font-size: 14px; }
+}
+@media (max-width: 469px) {
+  #tokens[data-size="9"] { grid-template-columns: repeat(5,1fr); gap: 1px; }
+  #tokens[data-size="9"] button { width: 54px; flex-direction: row; border-radius: 14px; padding: 0; background-image: linear-gradient(var(--fine),var(--fine)); }
+  #tokens[data-size="9"] button:nth-child(n+6) { transform: translateX(50%); }
+  [data-puzzle]:has(#tokens[data-size="9"]) #open-proof { bottom: calc(var(--air) + 152px); }
+  #tokens { gap: 1px; }
+}
+@media (max-width: 387px) {
+  :root { --gutter: 15px; }
+  .identity { gap: 9px; }
+  #journey { gap: 4px; }
+}
+@media (max-width: 346px) {
+  #journey span { display: none; }
+  #tokens[data-size="7"] { grid-template-columns: repeat(4,1fr); }
+  [data-puzzle] #open-proof { left: 16px; right: auto; transform: none; }
+}
+@media (max-height: 640px) {
+  #atlas footer { flex-direction: row; gap: 5px; bottom: 3%; }
+  .map-title { top: 7%; }
+  .map-title h2 { font-size: 30px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-node, .map-title, #atlas footer { animation: chart-in .54s cubic-bezier(.22,.85,.31,1) backwards; }
+  @keyframes chart-in { from { opacity: 0; translate: 0 9px; } }
+  #task.won { animation: earned .55s ease-out; }
+  @keyframes earned { from { scale: .96; box-shadow: 0 0 22px #ffce6a77; } }
+}

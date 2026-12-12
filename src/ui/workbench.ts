@@ -105,6 +105,7 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     for (const name of ["galton","pulsar"] as const) {
       const b = action(name === "galton" ? "Galton 1886" : "PSR J0740+6620", () => {
         actions.click();
+        actions.leaveJourney();
         actions.set({ inspecting:false, probe: name === "galton" ? 0 : 233/499 });
         store.useExampleTables(name);
       });

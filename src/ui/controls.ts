@@ -1,4 +1,4 @@
-import { provisional } from "../app/observations.ts";
+import { auditStatus } from "../app/observations.ts";
 import { COSMO_CATALOGS, PULSAR_STAGES } from "../app/state.ts";
 import type { AppStore } from "../app/state.ts";
 import type { FrameInput, Instrument } from "../app/instrument.ts";
@@ -7,6 +7,8 @@ import { el, label } from "./presentation.ts";
 export interface PanelActions {
   set(change: Partial<Instrument>): void;
   load(file: File): void;
+  snap(probe: number): number;
+  leaveJourney(): void;
   click(): void;
 }
 
@@ -15,12 +17,13 @@ const repairLabels = ["Released", "Restore dropped bins", "Preserve weight durin
 const slopes = [0, 2, 1] as const;
 
 export function advance(store: AppStore, input: FrameInput, actions: PanelActions, direction: number) {
+  if (input.journey?.board) return;
   const cycle = <T>(list: readonly T[], value: T) => list[(list.indexOf(value) + list.length + direction) % list.length]!;
   switch (input.app.chamber) {
     case "pulsar": store.setPulsarStage(cycle(PULSAR_STAGES, input.app.pulsarStage)); break;
     case "cosmology": if (input.observations) actions.set({ slope: cycle(slopes, input.instrument.slope) }); break;
     case "qcd": actions.set({ star: input.instrument.star === "heavy" ? "star14" : "heavy" }); break;
-    case "tables": store.useExampleTables(input.app.tablesExample === "galton" ? "pulsar" : "galton"); break;
+    case "tables": actions.leaveJourney(); store.useExampleTables(input.app.tablesExample === "galton" ? "pulsar" : "galton"); break;
   }
   actions.click();
 }
@@ -60,7 +63,7 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
         for (const id of COSMO_CATALOGS) catalog.append(new Option(catalogNames[id], id));
         catalog.onchange = () => { actions.click(); store.setCosmoCatalog(COSMO_CATALOGS[catalog.selectedIndex]!); };
         box.append(catalog);
-        const scope = label("p", provisional, "provisional");
+        const scope = label("p", auditStatus);
         scope.id = "research-status";
         box.append(scope);
         box.append(options("Smoothness lever", ["∞   No slope cap", "λ ≤ 2", "λ ≤ 1"], 0, (i) => { actions.click(); actions.set({ slope: slopes[i]! }); }));
@@ -71,7 +74,7 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
         box.append(options("Stellar mass", ["2.08 M☉", "1.4 M☉"], 0, (i) => { actions.click(); actions.set({ star: i ? "star14" : "heavy" }); }, "choices"));
         break;
       case "tables": {
-        box.append(options("Example tables", ["Galton 1886", "PSR J0740+6620"], 0, (i) => { actions.click(); store.useExampleTables(i ? "pulsar" : "galton"); }));
+        box.append(options("Example tables", ["Galton 1886", "PSR J0740+6620"], 0, (i) => { actions.click(); actions.leaveJourney(); store.useExampleTables(i ? "pulsar" : "galton"); }));
         const file = document.createElement("input");
         file.type = "file";
         file.accept = ".csv,.json";

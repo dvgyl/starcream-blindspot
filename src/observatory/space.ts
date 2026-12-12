@@ -1,13 +1,14 @@
 import {
   LinearFilter, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderTarget,
 } from "three";
-import type { PerspectiveCamera, WebGLRenderer } from "three";
+import type { Camera, WebGLRenderer } from "three";
 import { part, release } from "./parts.ts";
 
 // Cache the distant sky at display resolution. Stars, dust and clouds stay
 // fixed in the same field while the camera moves in front of it.
 const sky = /* glsl */ `
   uniform vec2 size;
+  uniform bool deep;
   varying vec2 coord;
 
   float hash(vec2 p) {
@@ -65,6 +66,20 @@ const sky = /* glsl */ `
     skyColor += 1.36*starLayer(p-127.8,23.73,.11,1.68);
     skyColor += 1.74*starLayer(p+88.2,8.43,.19,2.04);
 
+    if (deep) {
+      vec2 st = p * mat2(.81,.585,-.585,.81);
+      float gas = dust(st*vec2(4.73,9.35)+detail*.9+68.);
+      float silk = dust(st*vec2(19.,61.)+vec2(gas*7.,detail*2.)-19.);
+      float plume = exp(-abs(st.y+.114+.28*(gas-.45)-.19*sin(st.x*4.5))*5.9);
+      float veil = smoothstep(.38,.81,gas*.5+silk*.42+fine*.27);
+      skyColor += vec3(.009,.017,.046)*plume;
+      skyColor += mix(vec3(.012,.048,.129),vec3(.19,.086,.081),smoothstep(.33,.78,detail)) * plume*veil;
+      skyColor *= .48+.67*smoothstep(.21,.69,clouds*.53+gas*.46);
+      skyColor += .81*starLayer(p-17.,144.,.17+.35*plume,.91);
+      gl_FragColor = vec4(sqrt(max(vec3(0.),skyColor))*.68,1.);
+      return;
+    }
+
     // A sphere extends below the image. The chord length gives the
     // optical depth of the atmosphere along a ray through the limb.
     float radius = 2.41;
@@ -110,12 +125,12 @@ const sky = /* glsl */ `
     gl_FragColor = vec4(sqrt(max(vec3(0.),skyColor))*.68 + grain,1.);
   }`;
 
-export function orbitSky() {
+export function orbitSky(deep = false) {
   const view = new Scene();
   const target = new WebGLRenderTarget(1,1,{ minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const size = { value: new Vector2() };
   const material = new ShaderMaterial({
-    uniforms: { size },
+    uniforms: { size, deep: { value: deep } },
     vertexShader: "varying vec2 coord; void main(){coord=uv; gl_Position=vec4(position.xy,1.,1.);}",
     fragmentShader: sky, depthTest: false, depthWrite: false, toneMapped: false,
   });
@@ -123,9 +138,9 @@ export function orbitSky() {
   mesh.frustumCulled = false;
   return {
     sky: target.texture,
-    capture(renderer: WebGLRenderer,camera: PerspectiveCamera) {
-      const height = Math.min(1600,Math.round(Math.sqrt(2_900_000 / camera.aspect)),Math.max(960,Math.floor(renderer.domElement.clientHeight*1.15)));
-      const width = Math.round(height*camera.aspect);
+    capture(renderer: WebGLRenderer,camera: Camera, aspect: number, displayHeight = renderer.domElement.clientHeight) {
+      const height = Math.min(1600,Math.round(Math.sqrt(2_900_000 / aspect)),Math.max(960,Math.floor(displayHeight*1.15)));
+      const width = Math.round(height*aspect);
       if (size.value.x===width && size.value.y===height) return;
       size.value.set(width,height);
       target.setSize(width,height);

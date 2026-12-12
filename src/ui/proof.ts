@@ -1,4 +1,4 @@
-import { field, millionths, OBSERVATIONS, provisional, stellar } from "../app/observations.ts";
+import { field, millionths, OBSERVATIONS, auditStatus, stellar } from "../app/observations.ts";
 import type { FrameInput } from "../app/instrument.ts";
 import { SLOT_ROLES, SLOTS } from "../app/state.ts";
 import type { AppStore, SlotName } from "../app/state.ts";
@@ -110,9 +110,10 @@ function research(input: FrameInput): HTMLElement[] {
       const sources = section("Sources",...view.dataSources.map(s=>link(s.name+" · "+s.citation,s.url)));
       if (!extra) return [event,sources];
       const interval = (a: readonly number[]) => "["+a.map(millionths).join(", ")+"]";
-      const batch = section("New offline certificates",provisional,
+      const batch = section("Offline certificates", auditStatus,
+        "The audit reproduced both capped Pantheon+ fields. None of 106 searches violated a slope bound. An independent parser found no gaps in the four CPL partitions.",
         "The dial uses the new records. The browser checks their file digest. It does not replay the new global proofs.",
-        "The model uses a trilinear ruler grid and the specified early Gaussian. The scalar density ratio at recombination is at most 10⁻⁷.",
+        "The distance model uses a trilinear ruler grid and a fixed Gaussian constraint. The scalar density ratio at recombination is at most 10⁻⁷. The ruler grid omits scalar energy before recombination.",
         "CPL means the Chevallier–Polarski–Linder model. The search covers w₀ from −3 to 1 and wₐ from −8 to 4. A negative Δχ² favors the canonical field. A positive value favors CPL.",
         reading("CPL χ²",interval(extra.cpl)),reading("Uncapped witness χ² ≤",millionths(extra.witness)),
         reading("Witness upper minus CPL upper",millionths(extra.difference)),
@@ -121,7 +122,7 @@ function research(input: FrameInput): HTMLElement[] {
       for (const cap of [2,1] as const) {
         batch.append(reading("λ ≤ "+cap+" · χ²",interval(extra[cap].bounds)), reading("λ ≤ "+cap+" · Δχ²",interval(extra[cap].gap)));
       }
-      if (catalog.id === "Pantheon") batch.append(label("p","The uncapped witness improves on every CPL fit in the box by at least 0.159798. The two capped dial marks are +2.01 and +2.78. The lower bounds are +1.864994 and +2.646034."));
+      if (catalog.id === "Pantheon") batch.append(label("p","The uncapped witness beats every CPL fit in the box by at least 0.159798 in χ². A switch within a redshift bin ends at z = 0.295. The model samples that point. DESI averages over a range of redshifts. For caps 2 and 1, the dial marks are +2.01 and +2.78. The lower bounds are +1.864994 and +2.646034."));
       batch.append(reading("Supplement SHA-256",OBSERVATIONS.sha256));
       return [event,batch,sources];
     }

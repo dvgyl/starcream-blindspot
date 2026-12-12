@@ -1,3 +1,4 @@
+import type { Journey } from "./journey.ts";
 import type { Observations } from "./observations.ts";
 import type { AppState, ChamberId, ChamberView } from "./state.ts";
 
@@ -15,6 +16,7 @@ export interface Instrument {
 }
 
 export interface FrameInput {
+  readonly journey?: Journey;
   readonly app: AppState;
   readonly view: ChamberView | undefined;
   readonly observations: Observations | undefined;
@@ -25,6 +27,7 @@ export interface ObservatoryActions {
   inspect(fraction: number): void;
   select(chamber: ChamberId): void;
   proof(): void;
+  token(index: number, to?: number): void;
   step(direction: number): void;
   lost(reason: string): void;
 }

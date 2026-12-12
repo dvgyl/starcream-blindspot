@@ -192,7 +192,10 @@ const VIEW_FILES: Readonly<Record<Exclude<ChamberId, "tables">, { readonly file:
   qcd: { file: "event-qcd-phase-boundary", parse: qcdView },
 };
 
+export type Exploration = Pick<AppState, "chamber" | "pulsarStage" | "cosmoCatalog" | "tablesExample" | "cellMovement" | "tampered" | "userTables">;
+
 export interface AppStore {
+  setExploration(settings: Exploration): void;
   getState(): AppState;
   subscribe(listener: (state: AppState) => void): () => void;
 
@@ -327,6 +330,9 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
       listeners.add(listener);
       listener(state);
       return () => listeners.delete(listener);
+    },
+    setExploration({ chamber, pulsarStage, cosmoCatalog, tablesExample, cellMovement, tampered, userTables }) {
+      refresh({ ...state, chamber, pulsarStage, cosmoCatalog, tablesExample, cellMovement, tampered, userTables });
     },
     selectChamber: (chamber) => refresh({ ...state, chamber, tampered: false, imported: undefined }),
     setPulsarStage: (pulsarStage) => refresh({ ...state, chamber: "pulsar", pulsarStage, tampered: false }),

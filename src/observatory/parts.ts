@@ -9,7 +9,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const TAU = Math.PI * 2;
 export const HALF = Math.PI / 2;
 export type Point = [number, number, number];
-export type Handle = "proof" | "probe" | "step" | "pulsar" | "tables" | "cosmology" | "qcd";
+export type Handle = "token" | "proof" | "probe" | "step" | "pulsar" | "tables" | "cosmology" | "qcd";
 
 export function at<T extends Object3D>(parent: Object3D, object: T, x = 0, y = 0, z = 0): T {
   object.position.set(x, y, z);
