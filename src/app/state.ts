@@ -13,7 +13,7 @@ import { canonicalJson, utf8 } from "../exact/digest.ts";
 import { ExactError } from "../exact/errors.ts";
 import { compareClaims, loadEvidenceDocument } from "../evidence/document.ts";
 import type { ReimportComparison } from "../evidence/document.ts";
-import { DECLARED_MANIFEST } from "../evidence/manifest.ts";
+import { SITE_MANIFEST } from "../evidence/manifest.ts";
 import type { Manifest } from "../evidence/manifest.ts";
 import { metadataLine, VERDICT_LABELS } from "../evidence/result.ts";
 import { EVIDENCE_SCHEMA } from "../evidence/schema.ts";
@@ -161,7 +161,7 @@ export interface AppStore {
 }
 
 export function createAppStore(options: { readonly clientFactory: () => SlotClient; readonly manifest?: Manifest; readonly initial?: Partial<AppState> }): AppStore {
-  const manifest = options.manifest ?? DECLARED_MANIFEST;
+  const manifest = options.manifest ?? SITE_MANIFEST;
   let state: AppState = { ...INITIAL_STATE, ...options.initial };
   const listeners = new Set<(s: AppState) => void>();
   const clients = new Map<SlotName, SlotClient>();

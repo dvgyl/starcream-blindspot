@@ -22,7 +22,8 @@ from fractions import Fraction
 CANON_INT = re.compile(r"(?:0|-?[1-9][0-9]{0,1023})\Z")
 DECIMAL = re.compile(r"(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?\Z")
 SCHEMA = "StarcreamEvidence/v1"
-KINDS = ("transport", "pulsar-cut", "pulsar-mixture", "lens-exclusion", "lens-fit", "lens-mixture", "score-difference", "lifted-linear")
+KINDS = ("transport", "pulsar-cut", "pulsar-mixture", "lens-exclusion", "lens-fit", "lens-mixture", "score-difference", "lifted-linear",
+         "pulsar-common-cut", "cosmo-nuisance", "qcd-bracket")
 CONTRAST_BASE = 588
 CONTRAST_COUNT = 8
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -893,10 +894,385 @@ def check_lifted(p, assume):
     return ("check-failed" if claimed > proven else "bound-confirmed"), values
 
 
+# ------------------------------------------------------------ event checks
+
+def check_common_cut(p, assume):
+    """Common-mixture Hall cut: one cut bounds every common mixture; the minimizing model attains it."""
+    only(p, ["x", "models", "source", "destination", "claimed_minimum_1e12", "attained_by"])
+    x = [exact(v) for v in arr(need(p, "x"))]
+    if not 2 <= len(x) <= 5000:
+        raise Reject("bad size")
+    for i in range(1, len(x)):
+        if x[i] <= x[i - 1]:
+            raise Reject("grid not increasing")
+    n = len(x)
+
+    def column(v):
+        col = [exact(w) for w in arr(v, n)]
+        if any(w < 0 for w in col) or sum(col) <= 0:
+            raise Reject("bad weights")
+        return col
+
+    models = []
+    for m in arr(need(p, "models")):
+        m = obj(m)
+        only(m, ["name", "a", "b"])
+        models.append((text(need(m, "name")), column(need(m, "a")), column(need(m, "b"))))
+    if not models or len({m[0] for m in models}) != len(models):
+        raise Reject("bad models")
+
+    def span(key):
+        lo, hi = pair(need(p, key))
+        if lo < 0 or hi >= n:
+            raise Reject("index out of range")
+        return lo, hi
+
+    source, destination = span("source"), span("destination")
+    claimed = nonneg(need(p, "claimed_minimum_1e12"))
+    attained_by = text(need(p, "attained_by"))
+    if attained_by not in [m[0] for m in models]:
+        raise Reject("unknown model")
+
+    lo_c, hi_c = cells(x)
+
+    def touches(i, j):
+        return hi_c[i] >= lo_c[j] and hi_c[j] >= lo_c[i]
+
+    nlo = source[0]
+    while nlo > 0 and touches(source[0], nlo - 1):
+        nlo -= 1
+    nhi = source[1]
+    while nhi + 1 < n and touches(source[1], nhi + 1):
+        nhi += 1
+    failed = (nlo, nhi) != destination
+    values = {"source": "%d..%d" % source, "destination": "%d..%d" % (nlo, nhi)}
+    deficits = []
+    for name, a, b in models:
+        d = sum(b[source[0]:source[1] + 1]) / sum(b) - sum(a[nlo:nhi + 1]) / sum(a)
+        values["deficit@" + name] = fs(d)
+        deficits.append(d)
+    g = min(deficits)
+    values["common_minimum"] = fs(g)
+    values["minimizers"] = ",".join(m[0] for m, d in zip(models, deficits) if d == g)
+    _, a, b = next(m for m in models if m[0] == attained_by)
+    verdict, tv = check_transport({"x": [fs(v) for v in x], "a": [fs(v) for v in a], "b": [fs(v) for v in b]}, {})
+    values["attained_unmatched"] = tv["unmatched_fraction"]
+    attained = frac_text(tv["unmatched_fraction"]) == g
+    values["attained"] = "true" if attained else "false"
+    if failed or not attained:
+        return "check-failed", values
+    lower = floor_div(g.numerator * 10 ** 12, g.denominator)
+    values["claimed_minimum_1e12"] = str(claimed)
+    values["minimum_floor_1e12"] = str(lower)
+    if lower < claimed:
+        return "check-failed", values
+    if g <= 0:
+        return "unresolved", values
+    return "excluded", values
+
+
+FIXED = re.compile(r"(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?\Z")
+NUIS_SCALE = 10 ** 36
+
+
+def fixed36(v):
+    s = text(v)
+    m = FIXED.match(s)
+    if m is None or len(s) > 80:
+        raise Reject("bad decimal")
+    sign, whole, frac, exp = m.groups()
+    frac = frac or ""
+    shift = 36 + int(exp or "0") - len(frac)
+    if not 0 <= shift <= 80:
+        raise Reject("decimal not exact at 10^36")
+    value = int(whole + frac) * 10 ** shift
+    return -value if sign else value
+
+
+def _iv_mul(a, b):
+    xs = (a[0] * b[0], a[0] * b[1], a[1] * b[0], a[1] * b[1])
+    return (min(xs) // NUIS_SCALE, -((-max(xs)) // NUIS_SCALE))
+
+
+def _iv_inv(a):
+    if a[0] <= 0:
+        raise Reject("interval division")
+    s2 = NUIS_SCALE * NUIS_SCALE
+    return (s2 // a[1], -((-s2) // a[0]))
+
+
+def _iv_add(a, b):
+    return (a[0] + b[0], a[1] + b[1])
+
+
+def _iv_sub(a, b):
+    return (a[0] - b[1], a[1] - b[0])
+
+
+def _iv_div(a, b):
+    return _iv_mul(a, _iv_inv(b))
+
+
+def _iv_sqrt(a):
+    import math
+    return (math.isqrt(a[0] * NUIS_SCALE), math.isqrt(a[1] * NUIS_SCALE) + 1)
+
+
+def prove_nuisance(planck, grid, case):
+    """Branch-and-bound over the nuisance box. Returns (ok, leaves, deepest)."""
+    S = NUIS_SCALE
+    P = lambda v: (v, v)
+    two = P(2 * S)
+    A, B, D = P(planck["bb"]), P(planck["bc"]), P(planck["cc"])
+    det = _iv_sub(_iv_mul(A, D), _iv_mul(B, B))
+    q, j, k = _iv_div(D, det), _iv_div((-B[1], -B[0]), det), _iv_div(A, det)
+    rb, rc = P(planck["tb"]), P(planck["tc"])
+    u = _iv_add(_iv_mul(rb, q), _iv_mul(rc, j))
+    v = _iv_add(_iv_mul(rb, j), _iv_mul(rc, k))
+    cond = _iv_sub(P(planck["tt"]), _iv_add(_iv_mul(rb, u), _iv_mul(rc, v)))
+    theta, b0, c0, m0 = P(planck["theta"]), P(planck["omega_b"]), P(planck["omega_c"]), P(planck["m_nu"])
+    unit = lambda x: P(x * 10 ** 24)
+    C, lam, cost = unit(case["linear"]), unit(case["lambda"]), unit(case["constant"])
+    h0, h1, hm = (unit(x) for x in case["tail"])
+    if lam[1] >= 0:
+        return False, 0, 0
+    t = _iv_mul(two, lam)
+    light, nu = P(planck["light"]), P(grid["nu"])
+    slopes = [_iv_div(_iv_mul(t, P(s)), _iv_mul(theta, theta)) for s in planck["slopes"]]
+    adj = [_iv_div(_iv_mul(cond, _iv_mul(s, s)), P(4 * S)) for s in slopes]
+    target = case["lower"] * 10 ** 30
+
+    def corner(coords):
+        b, c, m, rd, rs = (P(x) for x in coords)
+        dx, dy = _iv_sub(b, b0), _iv_sub(c, c0)
+        om = _iv_add(_iv_add(b, c), _iv_mul(nu, m))
+        scale = _iv_div(light, _iv_mul(rd, _iv_sqrt(om)))
+        h = _iv_add(h0, _iv_add(_iv_div(h1, om), _iv_mul(hm, _iv_sub(m, m0))))
+        lin = _iv_add(C, _iv_mul(lam, h))
+        geom = _iv_sub(_iv_mul(_iv_mul(two, scale), lin), _iv_div(_iv_mul(t, rs), _iv_mul(rd, theta)))
+        reg = _iv_add(_iv_mul(dx, u), _iv_mul(dy, v))
+        chi = _iv_add(_iv_mul(dx, _iv_add(_iv_mul(q, dx), _iv_mul(j, dy))), _iv_mul(dy, _iv_add(_iv_mul(j, dx), _iv_mul(k, dy))))
+        z = _iv_add(_iv_add(cost, chi), geom)
+        return (coords, z[0] + min(_iv_sub(_iv_mul(s, reg), a)[0] for s, a in zip(slopes, adj)))
+
+    al = planck["allowances"]
+    H = [2 * q[1] + al[0] * S, 2 * k[1] + al[1] * S, al[2] * S]
+    stats = [0, 0]
+
+    def visit(box, depth):
+        err = []
+        for i in range(3):
+            h = box[1 << i][0][i] - box[0][0][i]
+            err.append(-((-H[i] * h * h) // (8 * S * S)))
+        if min(c[1] for c in box) - err[0] - err[1] - err[2] >= target:
+            stats[0] += 1
+            stats[1] = max(stats[1], depth)
+            return True
+        if depth >= 32:
+            return False
+        step = 1 << err.index(max(err))
+        left, right = list(box), list(box)
+        for i in range(8):
+            if i & step:
+                continue
+            mid = []
+            for a, b in zip(box[i][0], box[i + step][0]):
+                if (a + b) % 2:
+                    return False
+                mid.append((a + b) // 2)
+            left[i + step] = right[i] = corner(mid)
+        return visit(left, depth + 1) and visit(right, depth + 1)
+
+    bank = [[[corner([grid["b"][jj], grid["c"][kk], grid["mass"][ii], rd, rs]) for kk, (rd, rs) in enumerate(row)]
+             for jj, row in enumerate(plane)] for ii, plane in enumerate(grid["rulers"])]
+    for ii in range(len(grid["mass"]) - 1):
+        for jj in range(len(grid["b"]) - 1):
+            for kk in range(len(grid["c"]) - 1):
+                box = [bank[ii + (a >> 2)][jj + (a & 1)][kk + ((a >> 1) & 1)] for a in range(8)]
+                if not visit(box, 0):
+                    return False, stats[0], stats[1]
+    return True, stats[0], stats[1]
+
+
+def check_nuisance(p, assume):
+    only(p, ["catalog", "label", "planck", "grid", "cases", "cpl_upper_1e6", "claimed_gap_lower_1e6"])
+    pl = obj(need(p, "planck"))
+    only(pl, ["mean", "covariance", "c100_mpc", "ruler_ratio_slopes", "second_derivative_allowances"])
+    mean, cov = obj(need(pl, "mean")), obj(need(pl, "covariance"))
+    slopes = [fixed36(s) for s in arr(need(pl, "ruler_ratio_slopes"))]
+    if not slopes:
+        raise Reject("no slopes")
+    planck = {"theta": fixed36(need(mean, "theta")), "omega_b": fixed36(need(mean, "omega_b")), "omega_c": fixed36(need(mean, "omega_c")),
+              "m_nu": fixed36(need(mean, "m_nu")), "light": fixed36(need(pl, "c100_mpc")), "slopes": slopes,
+              "allowances": [nonneg(x) for x in arr(need(pl, "second_derivative_allowances"), 3)]}
+    for key in ("tt", "tb", "tc", "bb", "bc", "cc"):
+        planck[key] = fixed36(need(cov, key))
+    g = obj(need(p, "grid"))
+
+    def axis(key):
+        out = [fixed36(x) for x in arr(need(g, key))]
+        if not 2 <= len(out) <= 64 or any(b <= a for a, b in zip(out, out[1:])):
+            raise Reject("bad axis")
+        return out
+
+    grid = {"b": axis("b"), "c": axis("c"), "mass": axis("mass"), "nu": fixed36(need(g, "nu"))}
+    rulers = []
+    for plane in arr(need(g, "rulers"), len(grid["mass"])):
+        rows = []
+        for row in arr(plane, len(grid["b"])):
+            cellsrow = []
+            for cell in arr(row, len(grid["c"])):
+                vals = arr(cell)
+                if len(vals) < 2:
+                    raise Reject("ruler cell")
+                cellsrow.append((fixed36(vals[0]), fixed36(vals[1])))
+            rows.append(cellsrow)
+        rulers.append(rows)
+    grid["rulers"] = rulers
+    cases = []
+    for c in arr(need(p, "cases")):
+        c = obj(c)
+        only(c, ["kind", "lower_1e6", "upper_1e6", "linear_1e12", "lambda_1e12", "constant_1e12", "tail_upper_1e12"])
+        cases.append({"kind": text(need(c, "kind")), "lower": integer(need(c, "lower_1e6")), "upper": integer(need(c, "upper_1e6")),
+                      "linear": integer(need(c, "linear_1e12")), "lambda": integer(need(c, "lambda_1e12")),
+                      "constant": integer(need(c, "constant_1e12")), "tail": ints(need(c, "tail_upper_1e12"), 3)})
+    if [c["kind"] for c in cases] != ["switch", "LCDM"]:
+        raise Reject("cases must be switch, LCDM")
+    text(need(p, "label"))
+    cpl = integer(need(p, "cpl_upper_1e6"))
+    claimed = integer(need(p, "claimed_gap_lower_1e6"))
+    values = {"catalog": text(need(p, "catalog"))}
+    failed = False
+    for c in cases:
+        ok, leaves, deepest = prove_nuisance(planck, grid, c)
+        values["leaves@" + c["kind"]] = str(leaves) if ok else "failed"
+        values["deepest@" + c["kind"]] = str(deepest) if ok else "failed"
+        failed = failed or not ok or not c["lower"] < c["upper"]
+        values["lower_1e6@" + c["kind"]] = str(c["lower"])
+        values["upper_1e6@" + c["kind"]] = str(c["upper"])
+    sw, lc = cases
+    gap = sw["lower"] - cpl
+    values["cpl_upper_1e6"] = str(cpl)
+    values["width_1e6"] = str(sw["upper"] - sw["lower"])
+    values["gap_lower_1e6"] = str(gap)
+    values["lcdm_improvement_1e6"] = "%d..%d" % (lc["lower"] - sw["upper"], lc["upper"] - sw["lower"])
+    values["claimed_gap_lower_1e6"] = str(claimed)
+    if failed or gap < claimed:
+        return "check-failed", values
+    return "bound-confirmed", values
+
+
+def covers_range(intervals, start, end):
+    reach = start
+    for a, b in sorted(intervals, key=lambda t: t[0]):
+        if a > reach:
+            return False
+        reach = max(reach, b)
+    return reach >= end
+
+
+def percent2(x):
+    n = floor_div((2 * x * 10000 + 1).numerator, 2 * (2 * x * 10000 + 1).denominator)
+    t = str(n).rjust(3, "0")
+    return t[:-2] + "." + t[-2:]
+
+
+def check_qcd(p, assume):
+    only(p, ["brackets", "target_mass", "test_mass", "lambda_cap", "compactness_scale", "covers", "core_total", "bridge", "mass_total"])
+
+    def qpair(v, scale=None):
+        a, b = arr(v, 2)
+        lo, hi = (exact(a), exact(b)) if scale is None else (Fraction(integer(a), scale), Fraction(integer(b), scale))
+        if lo > hi:
+            raise Reject("reversed interval")
+        return lo, hi
+
+    brackets = []
+    for b in arr(need(p, "brackets")):
+        b = obj(b)
+        only(b, ["id", "variable", "previous", "bracket", "claimed_reduction_percent", "band_exit", "witness_scale", "heavy_mass", "star_mass", "star_tidal"])
+        scale = positive(need(b, "witness_scale"))
+        reduction = text(need(b, "claimed_reduction_percent"))
+        if not re.match(r"[0-9]{1,3}\.[0-9]{2}\Z", reduction):
+            raise Reject("bad reduction")
+        brackets.append({"id": text(need(b, "id")), "variable": boolean(need(b, "variable")), "previous": qpair(need(b, "previous")),
+                         "bracket": qpair([text(t) for t in arr(need(b, "bracket"), 2)]), "reduction": reduction, "exit": qpair(need(b, "band_exit")),
+                         "heavy": qpair(need(b, "heavy_mass"), scale), "star": qpair(need(b, "star_mass"), scale), "tidal": qpair(need(b, "star_tidal"), scale)})
+    if not brackets:
+        raise Reject("no brackets")
+    target, test, cap = exact(need(p, "target_mass")), exact(need(p, "test_mass")), exact(need(p, "lambda_cap"))
+    cscale = positive(need(p, "compactness_scale"))
+    covers = []
+    for c in arr(need(p, "covers")):
+        c = obj(c)
+        only(c, ["set", "a", "b", "m", "q", "variable", "g", "rows", "min_excess", "codes_positive", "contiguous", "compactness"])
+        g = None
+        if "g" in c:
+            g0, g1 = arr(c["g"], 2)
+            g1 = text(g1)
+            g = (exact(g0), None if g1 == "open" else exact(g1))
+        text(need(c, "set"))
+        covers.append({"a": exact(need(c, "a")), "b": exact(need(c, "b")), "m": exact(need(c, "m")), "q": exact(need(c, "q")),
+                       "variable": boolean(need(c, "variable")), "g": g, "rows": positive(need(c, "rows")), "min_excess": integer(need(c, "min_excess")),
+                       "codes": boolean(need(c, "codes_positive")), "contiguous": boolean(need(c, "contiguous")), "compactness": pair(need(c, "compactness"))})
+    core_total = positive(need(p, "core_total"))
+    bridge = []
+    for g in arr(need(p, "bridge")):
+        g = obj(g)
+        only(g, ["low", "high", "rows", "mass_coordinate", "contiguous"])
+        bridge.append({"low": exact(need(g, "low")), "high": exact(need(g, "high")), "rows": positive(need(g, "rows")),
+                       "mass": qpair(need(g, "mass_coordinate")), "contiguous": boolean(need(g, "contiguous"))})
+    mass_total = positive(need(p, "mass_total"))
+
+    values = {}
+    failed = False
+    for br in brackets:
+        lo, hi = br["bracket"]
+        plo, phi = br["previous"]
+        failed |= not (lo < hi and plo <= lo and hi <= phi and plo < phi)
+        reduction = 1 - (hi - lo) / (phi - plo)
+        values["reduction@" + br["id"]] = fs(reduction)
+        failed |= percent2(reduction) != br["reduction"]
+        failed |= lo != br["exit"][0]
+        failed |= not (br["heavy"][0] >= target and target >= test)
+        failed |= not (br["star"][0] <= Fraction(7, 5) <= br["star"][1] and br["tidal"][1] <= cap)
+        values["bracket@" + br["id"]] = fs(lo) + ".." + fs(hi)
+        values["lambda_upper@" + br["id"]] = fs(br["tidal"][1])
+        exclusion = [c for c in covers if c["variable"] == br["variable"] and c["q"] == Fraction(1, 3) and c["m"] == test and c["g"] is not None]
+        groups = {}
+        for c in exclusion:
+            groups.setdefault((c["a"], c["b"]), []).append(c)
+        parts_ok = len(groups) > 0
+        for members in groups.values():
+            reach = Fraction(0)
+            for g0, g1 in sorted((c["g"] for c in members), key=lambda t: t[0]):
+                if reach is None or g0 != reach:
+                    parts_ok = False
+                reach = g1
+            if reach is not None:
+                parts_ok = False
+        values["exclusion_groups@" + br["id"]] = str(len(groups))
+        failed |= not (parts_ok and covers_range([(c["a"], c["b"]) for c in exclusion], hi, Fraction(2)))
+    total = sum(c["rows"] for c in covers)
+    smallest = min((c["min_excess"] for c in covers), default=0)
+    values["core_rows"] = str(total)
+    values["smallest_excess"] = str(smallest)
+    failed |= not all(c["codes"] and c["contiguous"] and c["min_excess"] > 0 and c["compactness"][0] * 8 <= cscale and c["compactness"][1] * 2 >= cscale for c in covers)
+    bridge_total = sum(g["rows"] for g in bridge)
+    bridge_ok = all(g["contiguous"] and g["mass"][0] == 0 and g["mass"][1] >= Fraction(1, 2) for g in bridge)
+    bridge_ok = bridge_ok and len(bridge) > 0 and covers_range([(g["low"], g["high"]) for g in bridge], min(g["low"] for g in bridge), Fraction(2))
+    values["mass_rows"] = str(bridge_total)
+    failed |= not bridge_ok
+    if failed or total != core_total or bridge_total != mass_total:
+        return "check-failed", values
+    return "bound-confirmed", values
+
+
 CHECKS = {
     "transport": check_transport, "pulsar-cut": check_cut, "pulsar-mixture": check_mixture,
     "lens-exclusion": check_exclusion, "lens-fit": check_fit, "lens-mixture": check_lens_mixture,
     "score-difference": check_score, "lifted-linear": check_lifted,
+    "pulsar-common-cut": check_common_cut, "cosmo-nuisance": check_nuisance, "qcd-bracket": check_qcd,
 }
 
 
@@ -964,7 +1340,207 @@ def verify_records(folder):
     yield {"kind": "pulsar-mixture", "verdict": verdict, "values": values}
 
 
+# ------------------------------------------------------------ event records
+
+EVENT_TIMING_MODELS = ("DMX3.0", "DMX6.5", "DMXhybrid")
+EVENT_STAGES = ("official", "keep-dropped-bin", "mass-transfer")
+EVENT_FILES = {
+    "pulsar": "pulsar-forensics.json", "cosmo": "cosmo-quintessence.json",
+    "qcd": "qcd-phase-boundary.json", "table": "non-astro-example.json",
+}
+
+
+def _record(folder, key, schema):
+    with open(os.path.join(folder, EVENT_FILES[key]), "rb") as f:
+        root = obj(load_json(f.read()))
+    if text(need(root, "schema")) != schema:
+        raise Reject("bad record schema")
+    return root
+
+
+def _vector(v, length=None):
+    """{denominator, numerators[]} -> exact "n/d" strings."""
+    v = obj(v)
+    d = positive(need(v, "denominator"))
+    return [fs(Fraction(nonneg(x), d)) for x in arr(need(v, "numerators"), length)]
+
+
+def _binary64(v, length):
+    out = []
+    for x in arr(v, length):
+        q = Fraction(float(text(x)))
+        if q < 0:
+            raise Reject("negative weight")
+        out.append(fs(q))
+    return out
+
+
+def _pulsar_payload(root, recipe):
+    x = _vector(need(root, "grid"))
+    n = len(x)
+    models = obj(need(root, "models"))
+    cols = {name: (_vector(need(obj(need(models, name)), "pdf_M1"), n), _vector(need(obj(need(models, name)), "pdf2D_M2M1_marginal"), n))
+            for name in ("ModelAveraged",) + EVENT_TIMING_MODELS}
+    if recipe == "event-pulsar-cut-arithmetic":
+        cut = obj(need(root, "hall_cut"))
+        return "pulsar-cut", {
+            "denominator": str(positive(need(cut, "denominator"))),
+            "cut_supply": [str(v) for v in pair(need(cut, "cut_supply"))],
+            "cut_capacity": [str(v) for v in pair(need(cut, "cut_capacity"))],
+            "unmatched": [str(v) for v in pair(need(cut, "unmatched"))],
+        }
+    if recipe == "event-pulsar-common-cut":
+        common = obj(need(root, "common_cut"))
+        return "pulsar-common-cut", {
+            "x": x,
+            "models": [{"name": name, "a": cols[name][0], "b": cols[name][1]} for name in EVENT_TIMING_MODELS],
+            "source": [str(v) for v in pair(need(common, "source_nodes"))],
+            "destination": [str(v) for v in pair(need(common, "destination_nodes"))],
+            "claimed_minimum_1e12": str(nonneg(arr(need(common, "minimum_1e12"), 2)[0])),
+            "attained_by": text(need(common, "attained_by")),
+        }
+    stage = recipe[len("event-pulsar-"):]
+    repairs = obj(need(root, "repairs"))
+    b = {"official": cols["ModelAveraged"][1],
+         "keep-dropped-bin": _binary64(need(repairs, "keep_dropped_bin"), n),
+         "mass-transfer": _binary64(need(repairs, "mass_transfer"), n)}[stage]
+    stages = arr(need(root, "stages"), 3)
+    for i, s in enumerate(stages):
+        if text(need(obj(s), "id")) != EVENT_STAGES[i]:
+            raise Reject("bad stage order")
+    s = obj(stages[EVENT_STAGES.index(stage)])
+    return "transport", {
+        "x": x, "a": cols["ModelAveraged"][0], "b": b, "unit": "solar mass",
+        "labels": ["pdf_M1 (released)", text(need(s, "label"))], "thresholds": ["2.08"],
+        "claimed_unmatched_lower": fs(Fraction(nonneg(need(s, "unmatched_lower_1e12")), 10 ** 12)),
+        "scope": "posterior weights",
+    }
+
+
+def _cosmo_payload(root, catalog):
+    model = obj(need(root, "nuisance_model"))
+    planck, grid = obj(need(model, "planck")), obj(need(model, "grid"))
+    entry = next((c for c in arr(need(root, "catalogs")) if obj(c).get("id") == catalog), None)
+    if entry is None:
+        raise Reject("unknown catalogue")
+    witness = obj(need(entry, "witness"))
+    keys = ("lower_1e6", "upper_1e6", "linear_1e12", "lambda_1e12", "constant_1e12")
+    return "cosmo-nuisance", {
+        "catalog": catalog, "label": text(need(entry, "label")),
+        "planck": {k: need(planck, k) for k in ("mean", "covariance", "c100_mpc", "ruler_ratio_slopes", "second_derivative_allowances")},
+        "grid": {k: need(grid, k) for k in ("b", "c", "mass", "nu", "rulers")},
+        "cases": [dict({"kind": kind}, **{k: text(need(obj(need(witness, kind)), k)) for k in keys},
+                       tail_upper_1e12=[text(t) for t in arr(need(obj(need(witness, kind)), "tail_upper_1e12"), 3)])
+                  for kind in ("switch", "LCDM")],
+        "cpl_upper_1e6": text(need(entry, "cpl_upper_1e6")),
+        "claimed_gap_lower_1e6": text(need(entry, "claimed_gap_lower_1e6")),
+    }
+
+
+def _qcd_payload(root):
+    witnesses = obj(need(root, "witnesses"))
+    brackets = []
+    for b in arr(need(root, "brackets")):
+        b = obj(b)
+        bid = text(need(b, "id"))
+        w = obj(need(witnesses, bid))
+        star, heavy = obj(need(w, "star_1_4")), obj(need(w, "heavy"))
+        brackets.append({
+            "id": bid, "variable": bid == "variable", "previous": need(b, "previous"), "bracket": need(b, "bracket"),
+            "claimed_reduction_percent": need(b, "claimed_reduction_percent"), "band_exit": need(w, "band_exit"),
+            "witness_scale": need(w, "scale"), "heavy_mass": need(heavy, "mass"), "star_mass": need(star, "mass"), "star_tidal": need(star, "tidal"),
+        })
+    covers = []
+    for c in arr(need(root, "covers")):
+        c = obj(c)
+        out = {k: need(c, k) for k in ("set", "a", "b", "m", "q", "variable", "min_excess", "codes_positive", "contiguous", "compactness")}
+        out["rows"] = str(positive(need(c, "rows")))
+        if need(c, "g") is not None:
+            out["g"] = c["g"]
+        covers.append(out)
+    test, totals = obj(need(root, "test_mass")), obj(need(root, "cover_total"))
+    bridge = [{"low": need(obj(g), "low"), "high": need(g, "high"), "rows": str(positive(need(g, "rows"))),
+               "mass_coordinate": need(g, "mass_coordinate"), "contiguous": need(g, "contiguous")}
+              for g in arr(need(obj(need(root, "bridge")), "groups"))]
+    return "qcd-bracket", {
+        "brackets": brackets, "target_mass": need(test, "target"), "test_mass": need(test, "used"), "lambda_cap": need(test, "lambda_cap"),
+        "compactness_scale": need(root, "compactness_scale"), "covers": covers, "core_total": need(totals, "core_intervals"),
+        "bridge": bridge, "mass_total": need(totals, "mass_intervals"),
+    }
+
+
+def _table_payload(root):
+    strings = lambda key: [text(v) for v in arr(need(root, key))]
+    return "transport", {"x": strings("x"), "a": strings("a"), "b": strings("b"), "unit": text(need(root, "unit")),
+                         "labels": strings("labels"), "scope": "weights as given"}
+
+
+EVENT_RECIPES = {
+    "event-pulsar-official", "event-pulsar-keep-dropped-bin", "event-pulsar-mass-transfer", "event-pulsar-common-cut",
+    "event-pulsar-cut-arithmetic", "event-cosmo-bao", "event-cosmo-pantheon", "event-cosmo-dovekie", "event-cosmo-union",
+    "event-qcd-brackets", "event-galton-heights",
+}
+COSMO_IDS = {"bao": "BAO", "pantheon": "Pantheon", "dovekie": "Dovekie", "union": "Union"}
+
+
+def event_payload(folder, recipe):
+    if recipe.startswith("event-pulsar-"):
+        return _pulsar_payload(_record(folder, "pulsar", "starcream-event/pulsar-forensics/1"), recipe)
+    if recipe.startswith("event-cosmo-"):
+        return _cosmo_payload(_record(folder, "cosmo", "starcream-event/cosmo-quintessence/1"), COSMO_IDS[recipe[len("event-cosmo-"):]])
+    if recipe == "event-qcd-brackets":
+        return _qcd_payload(_record(folder, "qcd", "starcream-event/qcd-phase-boundary/1"))
+    return _table_payload(_record(folder, "table", "starcream-event/table-pair/1"))
+
+
+def tamper(node, path, delta):
+    """Add delta to the integer at path; a JSON integer stays an integer, a string stays a string."""
+    if not path:
+        raw = node.raw if isinstance(node, Num) and node.kind == "integer" else node if isinstance(node, str) else None
+        if raw is None or not CANON_INT.match(raw):
+            raise Reject("tamper target is not an integer")
+        out = str(int(raw) + delta)
+        return Num("integer", out) if isinstance(node, Num) else out
+    key, rest = path[0], path[1:]
+    if isinstance(node, list):
+        i = int(key)
+        copy = list(node)
+        copy[i] = tamper(node[i], rest, delta)
+        return copy
+    copy = dict(obj(node))
+    copy[key] = tamper(need(node, key), rest, delta)
+    return copy
+
+
+def verify_event(folder, recipe, path=None, delta=-1):
+    if recipe not in EVENT_RECIPES:
+        raise SystemExit("unknown event recipe " + recipe)
+    kind, payload = event_payload(folder, recipe)
+    if path is not None:
+        payload = tamper(payload, path, delta)
+    try:
+        verdict, values = CHECKS[kind](payload, {})
+    except Reject:
+        verdict, values = "check-failed", {}
+    return {"kind": kind, "verdict": verdict, "values": values}
+
+
 def main(argv):
+    if argv and argv[0] == "--event":
+        # --event DIR RECIPE [--tamper a.b.0 [--delta N]]
+        folder, recipe, rest = argv[1], argv[2], argv[3:]
+        path, delta = None, -1
+        while rest:
+            if rest[0] == "--tamper":
+                path = [int(k) if k.isdigit() else k for k in rest[1].split(".")]
+            elif rest[0] == "--delta":
+                delta = int(rest[1])
+            else:
+                print("usage: verify_parity.py --event DIR RECIPE [--tamper PATH] [--delta N]", file=sys.stderr)
+                return 2
+            rest = rest[2:]
+        print(canonical(verify_event(folder, recipe, path, delta)))
+        return 0
     if argv and argv[0] == "--records":
         for result in verify_records(argv[1]):
             print(canonical(result))

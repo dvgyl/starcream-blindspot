@@ -10,6 +10,9 @@ import type { VerificationResult } from "../evidence/result.ts";
 import { RESULT_SCHEMA } from "../evidence/schema.ts";
 import type { CheckKind, ExactSettings, ImmutableEvidence } from "../evidence/schema.ts";
 import { Trace } from "../evidence/trace.ts";
+import { commonCutCheck } from "./pulsar-common-cut.ts";
+import { nuisanceCheck } from "./cosmo-nuisance.ts";
+import { qcdCheck } from "./qcd-bracket.ts";
 import { exclusionCheck } from "./lens-exclusion.ts";
 import { fitCheck } from "./lens-fit.ts";
 import { lensMixtureCheck } from "./lens-mixture.ts";
@@ -29,6 +32,9 @@ const REGISTRY: { readonly [K in CheckKind]: CheckModule<never> } = {
   "lens-mixture": lensMixtureCheck as CheckModule<never>,
   "score-difference": scoreCheck as CheckModule<never>,
   "lifted-linear": liftedCheck as CheckModule<never>,
+  "pulsar-common-cut": commonCutCheck as CheckModule<never>,
+  "cosmo-nuisance": nuisanceCheck as CheckModule<never>,
+  "qcd-bracket": qcdCheck as CheckModule<never>,
 };
 
 /** Labels shown when the payload cannot be read. Scope never depends on the file. */
@@ -41,6 +47,9 @@ const FALLBACK_LABELS: { readonly [K in CheckKind]: Omit<CheckLabels, "arithmeti
   "lens-mixture": { scope: "not a probability", calibration: "coverage unknown" },
   "score-difference": { scope: "not a probability", calibration: "coverage unknown" },
   "lifted-linear": { scope: "not a probability", calibration: "coverage unknown" },
+  "pulsar-common-cut": { scope: "posterior weights", calibration: "cause unknown" },
+  "cosmo-nuisance": { scope: "chi2 comparison, not a probability", calibration: "no sigma level" },
+  "qcd-bracket": { scope: "conditional bracket, not a probability", calibration: "no confidence level" },
 };
 
 export const DEFAULT_PLACES = 10;

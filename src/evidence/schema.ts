@@ -3,7 +3,7 @@ import type { JsonObject } from "../exact/lossless-json.ts";
 export const EVIDENCE_SCHEMA = "StarcreamEvidence/v1";
 export const RESULT_SCHEMA = "StarcreamVerification/v1";
 /** Bump when an adapter or check changes the meaning of a payload. It is part of every request digest. */
-export const ADAPTER_VERSION = "2026-12-12.1";
+export const ADAPTER_VERSION = "2026-12-12.2";
 
 export const CHECK_KINDS = [
   "transport",
@@ -14,6 +14,9 @@ export const CHECK_KINDS = [
   "lens-mixture",
   "score-difference",
   "lifted-linear",
+  "pulsar-common-cut",
+  "cosmo-nuisance",
+  "qcd-bracket",
 ] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
 

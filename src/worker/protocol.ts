@@ -9,7 +9,7 @@ import { ExactError } from "../exact/errors.ts";
 import { parseCanonicalInteger } from "../exact/integer.ts";
 import { verify } from "../checks/index.ts";
 import { exportEvidenceDocument, loadEvidenceDocument, tamperEvidence } from "../evidence/document.ts";
-import { DECLARED_MANIFEST } from "../evidence/manifest.ts";
+import { SITE_MANIFEST } from "../evidence/manifest.ts";
 import type { Manifest } from "../evidence/manifest.ts";
 import { unreadableResult } from "../evidence/result.ts";
 import type { VerificationResult } from "../evidence/result.ts";
@@ -45,14 +45,14 @@ export interface VerifyResponse {
   readonly elapsedMs: number;
 }
 
-export function loadSource(source: VerifySource, manifest: Manifest = DECLARED_MANIFEST): ImmutableEvidence {
+export function loadSource(source: VerifySource, manifest: Manifest = SITE_MANIFEST): ImmutableEvidence {
   return source.type === "document" ? loadEvidenceDocument(source.bytes, manifest).evidence : loadRecipe(source.recipe, source.files, manifest);
 }
 
 /** Load, optionally tamper, and verify. Never throws for bad input. */
 export function runRequest(
   request: Pick<VerifyRequest, "source" | "settings" | "tamper">,
-  manifest: Manifest = DECLARED_MANIFEST,
+  manifest: Manifest = SITE_MANIFEST,
 ): { readonly result: VerificationResult; readonly document: string | undefined } {
   let evidence: ImmutableEvidence;
   try {

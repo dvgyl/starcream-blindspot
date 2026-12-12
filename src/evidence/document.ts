@@ -13,7 +13,7 @@ import type { CanonicalValue } from "../exact/digest.ts";
 import { fail } from "../exact/errors.ts";
 import { isJsonObject, parseLosslessJson } from "../exact/lossless-json.ts";
 import type { JsonObject, JsonValue } from "../exact/lossless-json.ts";
-import { DECLARED_MANIFEST, findByDigest } from "./manifest.ts";
+import { SITE_MANIFEST, findByDigest } from "./manifest.ts";
 import type { Manifest } from "./manifest.ts";
 import * as N from "./normalize.ts";
 import type { VerificationResult } from "./result.ts";
@@ -35,7 +35,7 @@ export interface LoadedDocument {
 /** Keys that a file may contain but that never influence the result. */
 const UNTRUSTED_KEYS = ["claimed", "origin", "scope", "provenance", "verdict"];
 
-export function loadEvidenceDocument(bytes: Uint8Array | string, manifest: Manifest = DECLARED_MANIFEST): LoadedDocument {
+export function loadEvidenceDocument(bytes: Uint8Array | string, manifest: Manifest = SITE_MANIFEST): LoadedDocument {
   const raw = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
   if (raw.length > MAX_DOCUMENT_BYTES) fail("too-large", `document has ${raw.length} bytes; the limit is ${MAX_DOCUMENT_BYTES}`);
   const digest = sha256Hex(raw);

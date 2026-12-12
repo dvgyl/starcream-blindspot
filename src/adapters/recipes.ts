@@ -10,9 +10,11 @@ import { fail } from "../exact/errors.ts";
 import { parseLosslessJson } from "../exact/lossless-json.ts";
 import type { JsonValue } from "../exact/lossless-json.ts";
 import { buildEvidence } from "../evidence/document.ts";
-import { DECLARED_MANIFEST, findByName, verifyPinnedBytes } from "../evidence/manifest.ts";
+import { SITE_MANIFEST, findByName, verifyPinnedBytes } from "../evidence/manifest.ts";
 import type { Manifest } from "../evidence/manifest.ts";
 import type { CheckKind, ImmutableEvidence, Origin } from "../evidence/schema.ts";
+import { cosmoPayload, eventCutArithmeticPayload, pulsarCommonCutPayload, pulsarStagePayload, qcdPayload, readPulsarRecord, tablePairPayload } from "./event-records.ts";
+import type { CosmoCatalog, PulsarStage } from "./event-records.ts";
 import { lensLocalizationPayload } from "./lens-localization.ts";
 import { lensExclusionPayload, lensFitPayload, lensMixturePayload } from "./lens-research.ts";
 import { pulsarModelsTransportPayload, readMassGrid } from "./pulsar-grid.ts";
@@ -42,7 +44,59 @@ const f = (files: Readonly<Record<string, LoadedFile>>, name: string): LoadedFil
   return file;
 };
 
+const PULSAR = "event-pulsar-forensics";
+const COSMO = "event-cosmo-quintessence";
+const QCD = "event-qcd-phase-boundary";
+const TABLE_PAIR = "event-non-astro-example";
+
+const pulsarStage = (stage: PulsarStage) =>
+  ({ kind: "transport", files: [PULSAR], build: (x) => pulsarStagePayload(readPulsarRecord(f(x, PULSAR).json), stage) }) as const satisfies Recipe;
+
+const cosmoCatalog = (catalog: CosmoCatalog) =>
+  ({
+    // "Change this proof digit": raise the stored CPL upper bound by 1 millionth; the claimed gap then fails by 1 unit.
+    tamper: { path: ["cpl_upper_1e6"], delta: "1" },
+    kind: "cosmo-nuisance",
+    files: [COSMO],
+    build: (x) => cosmoPayload(f(x, COSMO).json, catalog),
+  }) as const satisfies Recipe;
+
+/** Event recipes: every input is an event file in public/evidence/event/. */
+export const EVENT_RECIPES = {
+  "event-pulsar-official": pulsarStage("official"),
+  "event-pulsar-keep-dropped-bin": pulsarStage("keep-dropped-bin"),
+  "event-pulsar-mass-transfer": pulsarStage("mass-transfer"),
+  "event-pulsar-common-cut": {
+    kind: "pulsar-common-cut",
+    files: [PULSAR],
+    build: (x) => pulsarCommonCutPayload(readPulsarRecord(f(x, PULSAR).json)),
+  },
+  "event-pulsar-cut-arithmetic": {
+    tamper: { path: ["cut_supply", 0], delta: "-1" },
+    kind: "pulsar-cut",
+    files: [PULSAR],
+    build: (x) => eventCutArithmeticPayload(readPulsarRecord(f(x, PULSAR).json)),
+  },
+  "event-cosmo-bao": cosmoCatalog("BAO"),
+  "event-cosmo-pantheon": cosmoCatalog("Pantheon"),
+  "event-cosmo-dovekie": cosmoCatalog("Dovekie"),
+  "event-cosmo-union": cosmoCatalog("Union"),
+  "event-qcd-brackets": {
+    // Add 1 to the first cover's row count; the stated total of 26,375 then fails by 1 unit.
+    tamper: { path: ["covers", 0, "rows"], delta: "1" },
+    kind: "qcd-bracket",
+    files: [QCD],
+    build: (x) => qcdPayload(f(x, QCD).json),
+  },
+  "event-galton-heights": {
+    kind: "transport",
+    files: [TABLE_PAIR],
+    build: (x) => tablePairPayload(f(x, TABLE_PAIR).json),
+  },
+} as const satisfies Record<string, Recipe>;
+
 export const RECIPES = {
+  ...EVENT_RECIPES,
   "pulsar-cut": {
     tamper: { path: ["cut_supply", 0], delta: "-1" },
     kind: "pulsar-cut",
@@ -138,7 +192,7 @@ export function isRecipeName(name: string): name is RecipeName {
  * Load a recipe from raw file bytes keyed by manifest name.
  * Throws ExactError on a digest mismatch, a missing file or a malformed record.
  */
-export function loadRecipe(name: RecipeName, bytes: Readonly<Record<string, Uint8Array>>, manifest: Manifest = DECLARED_MANIFEST): ImmutableEvidence {
+export function loadRecipe(name: RecipeName, bytes: Readonly<Record<string, Uint8Array>>, manifest: Manifest = SITE_MANIFEST): ImmutableEvidence {
   const recipe: Recipe = RECIPES[name];
   const files: Record<string, LoadedFile> = {};
   const origins = new Set<Origin>();

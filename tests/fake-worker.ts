@@ -1,4 +1,4 @@
-import { DECLARED_MANIFEST } from "../src/evidence/manifest.ts";
+import { SITE_MANIFEST } from "../src/evidence/manifest.ts";
 import type { Manifest } from "../src/evidence/manifest.ts";
 import type { WorkerLike } from "../src/worker/client.ts";
 import { runRequest } from "../src/worker/protocol.ts";
@@ -15,7 +15,7 @@ export class FakeWorker implements WorkerLike {
   terminated = false;
   readonly #manifest: Manifest;
 
-  constructor(manifest: Manifest = DECLARED_MANIFEST) {
+  constructor(manifest: Manifest = SITE_MANIFEST) {
     this.#manifest = manifest;
   }
 

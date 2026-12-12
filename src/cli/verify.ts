@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { canonicalJson } from "../exact/digest.ts";
 import type { CanonicalValue } from "../exact/digest.ts";
-import { DECLARED_MANIFEST, findByName } from "../evidence/manifest.ts";
+import { SITE_MANIFEST, findByName } from "../evidence/manifest.ts";
 import { parityView } from "../evidence/result.ts";
 import { isRecipeName, RECIPES } from "../adapters/recipes.ts";
 import { runRequest } from "../worker/protocol.ts";
@@ -88,7 +88,7 @@ export function main(argv: readonly string[]): number {
     if (dir === undefined) usage("--recipe needs --dir");
     const files: Record<string, Uint8Array> = {};
     for (const name of RECIPES[recipe].files) {
-      const entry = findByName(DECLARED_MANIFEST, name);
+      const entry = findByName(SITE_MANIFEST, name);
       if (entry === undefined) usage(`file ${name} is not in the manifest`);
       files[name] = new Uint8Array(readFileSync(join(dir, basename(entry.path))));
     }
