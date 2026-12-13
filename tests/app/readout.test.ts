@@ -93,13 +93,15 @@ describe("result readout", () => {
 });
 
 describe("pulsar consequence above 2.08 solar masses", () => {
-  it("quotes the pinned 2D-table tail and the recomputed gap", async () => {
+  it("quotes the outward-rounded tail intervals and lower bound on the gap", async () => {
     const view = (await frame({ chamber: "pulsar" })).view as PulsarView;
     const tail = view.stages.find(s => s.id === "official")!.tailAt208Percent;
+    expect(PULSAR_TAIL).toContain("49.73–50.66%");
     expect(PULSAR_TAIL).toContain(tail.slice(0, 5) + "–55.71%");
     const record = JSON.parse(new TextDecoder().decode(files["event-pulsar-forensics"]!)) as { provenance: { pre_event_values_recomputed_at_event: string[] } };
     const gap = Number(/gap ([\d.]+) percentage points/.exec(record.provenance.pre_event_values_recomputed_at_event.join(" "))![1]);
-    expect(PULSAR_TAIL).toContain("at least " + gap.toFixed(2) + " percentage points");
+    const lowerGap = (Math.floor(gap * 100) / 100).toFixed(2);
+    expect(PULSAR_TAIL).toContain("at least " + lowerGap + " percentage points");
     expect(PULSAR_TAIL).toContain("no evidence against the published mass");
   });
 });

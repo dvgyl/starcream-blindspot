@@ -2,7 +2,7 @@
 
 **Live observatory:** <https://starcream-blindspot.dvgyl.workers.dev>
 
-In 2019, PSR J0740+6620 made headlines as the heaviest known neutron star. In 2021, a follow-up study released its mass as two tables in a public archive, Zenodo 4773599. Even if each value moves anywhere inside its grid cell, at least **4.1623859519%** of the weight cannot match. Above 2.08 M☉, the two tables differ by at least 3.92 percentage points. Starcream shows where the mismatch starts, how two changes remove it, and how to check the result. The mismatch gives no evidence against the published mass.
+In 2019, PSR J0740+6620 made headlines as the heaviest known neutron star. In 2021, its follow-up archive ([Zenodo 4773599](https://zenodo.org/records/4773599), 1,637 unique downloads as of 13 December 2026) released the pulsar mass twice, as a 1D table and a 2D table. Ask both tables for the probability above 2.08 M☉: the 1D table gives 49.73–50.66% (about 50%), while the 2D table gives 54.57–55.71% (about 55%), a gap of at least 3.91 percentage points. Even if every value moves anywhere inside its grid cell, at least **4.1623859519%** of the weight cannot match. Starcream shows where the mismatch starts, how two changes remove it, and how to check the result. The mismatch gives no evidence against the published mass.
 
 The Blind Spot 2026 theme was *After the headlines.* [statcheck](REFERENCES.md) checks the test statistics printed in papers. It found at least one inconsistent reported test in 49.6% of 16,695 psychology papers, and a decision-changing one in 12.9%. Archived data tables get fewer checks. Starcream lets journal referees, archive editors and replication teams repeat the arithmetic behind a table in a browser.
 

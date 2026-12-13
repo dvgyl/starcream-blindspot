@@ -31,7 +31,7 @@ The browser checks all 500 mass bins. Each value can move to either edge of its 
 
 DMX3.0 alone reaches the common minimum. The reconstruction averages Jacobian-weighted heights in each M1 bin. It then omits the highest occupied M1 bin in each M2 row. The resulting distributions differ from the releases by less than 8 × 10⁻¹⁴ in total variation. The archives cannot identify the production code or its authors’ intent.
 
-The mismatch has a measurable consequence. Above 2.08 M☉, the 1D mass table allows 49.74–50.65% of the weight. The marginal from the 2D table allows 54.57–55.71%. The two released tables differ there by at least 3.91886 percentage points.
+The mismatch has a measurable consequence. Above 2.08 M☉, the 1D mass table allows 49.73–50.66% of the weight. The marginal from the 2D table allows 54.57–55.71%. The two released tables differ there by at least 3.91885 percentage points (3.91 percentage points rounded downward to two decimal places).
 
 The weights describe a posterior distribution. The discrepancy is a property of the released tables. It gives no evidence against the published mass. Starcream makes no claim about later papers that used these tables.
 
@@ -76,4 +76,4 @@ The variable-layer example has a self-bound surface. Its energy density is 159.4
 
 The browser checks the supplied weights on one increasing grid. Each column must have a positive total. The result gives the smallest share that cannot match under the closed-cell rule. It has no statistical confidence level. Galton’s 1886 table gives 57/464. This difference is expected. Averages of two parents vary less than individual heights. The browser still reports the mathematical verdict **✕ Excluded / Disagrees** and shows it in neutral colours. The same calculation checks each move in the weight puzzles.
 
-Local files stay on the device. Journey saves completion flags in browser storage. The held-out lens data remain sealed and outside this repository.
+Local files stay on the device. Journey saves completion flags in browser storage.

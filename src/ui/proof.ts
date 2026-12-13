@@ -10,7 +10,7 @@ import { WASM_SHA256 } from "../worker/wasm-pin.ts";
 import { engineStrip, label } from "./presentation.ts";
 
 /** Pulsar weight above 2.08 M☉ when each value can move inside its closed cell. */
-export const PULSAR_TAIL = "Above 2.08 M☉, the 1D mass table allows 49.74–50.65% of the weight. The marginal from the 2D table allows 54.57–55.71%. The two released tables differ there by at least 3.92 percentage points. This gives no evidence against the published mass.";
+export const PULSAR_TAIL = "Above 2.08 M☉, the 1D mass table allows 49.73–50.66% of the weight. The marginal from the 2D table allows 54.57–55.71%. The two released tables differ there by at least 3.91 percentage points. This gives no evidence against the published mass.";
 export const GALTON_EXPECTED = "This difference is expected. Averages of two parents vary less than individual heights.";
 
 const limit = "Someone who edits both a witness and its stored bounds can pass the arithmetic check alone; our pinned SHA-256 manifest catches altered files. Neither check proves that the underlying physics model or instrument calibration is true.";
