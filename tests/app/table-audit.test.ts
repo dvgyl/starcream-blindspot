@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { crc32, deflateRawSync } from "node:zlib";
+import { npy, zip } from "../npz-fixture.ts";
 import { describe, expect, it } from "vitest";
-import { npzPayload } from "../../src/adapters/npz.ts";
+import { npzPayload, readNpz } from "../../src/adapters/npz.ts";
 import { numericColumns, parseCsv, userTablesPayload } from "../../src/adapters/user-tables.ts";
 import { prepareCsv } from "../../src/app/table-file.ts";
 import { sha256Hex, utf8 } from "../../src/exact/digest.ts";
@@ -20,6 +20,12 @@ describe("local table audit", () => {
   });
   it.each(['"1,1,2','1,2,"3"more','1,2,3,4','1,"",3'])("rejects invalid fields in %s",line => {
     expect(()=>csv("x,A,B\n"+line)).toThrow();
+  });
+  it("keeps the numeric series names in a three-column CSV", () => {
+    const text = utf8("x,2020,2021\n1,3,0\n2,0,1\n3,1,3");
+    const result = prepareCsv("years.csv",text,{},{});
+    expect(result.view.labels).toEqual(["2020","2021"]);
+    expect(()=>prepareCsv("years.csv",text,{}, {},true)).toThrow(/matching 1D/);
   });
   it("offers numeric columns and uses each selected column exactly once", () => {
     const text = "id,other,X,A,B\nred,8,1,0,2\nblue,9,2,1,0";
@@ -47,56 +53,18 @@ describe("local table audit", () => {
     const result = await runDual({sequence:1,digest:"test",settings:{},source:{type:"document",bytes}},
       compileNative(readFileSync(join(ROOT,"src/worker/starcream.wasm"))));
     const report = refereeReport({...result,status:"done",document:result.document,engines:result.engines,diagram:result.diagram},[sha256Hex(text)]);
-    for (const expected of ["50%","X ≥ 2","minimum gap ≥ 50.00 pp",sha256Hex(text),result.result.payloadDigest,
+    for (const expected of ["50%","X ≥ 2: a allows","b allows","git clone https://github.com/dvgyl/starcream-blindspot","minimum gap ≥ 50.00 pp",sha256Hex(text),result.result.payloadDigest,
       "TS BigInt + Rust WASM agree","cannot identify production code","python3 python/verify_parity.py starcream-transport.json"]) {
       expect(report).toContain(expected);
     }
   });
 });
 
-function npy(shape: string, values: number[], fortran = false, type = "<f8") {
-  const header = Buffer.from("{'descr': '"+type+"', 'fortran_order': "+(fortran ? "True" : "False")+", 'shape': ("+shape+"), }\n");
-  const prefix = Buffer.from([147,78,85,77,80,89,1,0,header.length,0]);
-  const data = Buffer.alloc(values.length*8);
-  values.forEach((n,i) => data.writeDoubleLE(n,i*8));
-  return Buffer.concat([prefix,header,data]);
-}
-
-function zip(entries: Record<string,Buffer>, compress = false) {
-  const files: Buffer[] = [], directory: Buffer[] = [];
-  let offset = 0;
-  for (const [key,data] of Object.entries(entries)) {
-    const name = Buffer.from(key+".npy");
-    const raw = compress ? deflateRawSync(data) : data;
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50);
-    local.writeUInt16LE(compress ? 8 : 0,8);
-    local.writeUInt32LE(crc32(data),14);
-    local.writeUInt32LE(raw.length,18);
-    local.writeUInt32LE(data.length,22);
-    local.writeUInt16LE(name.length,26);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50);
-    local.copy(central,6,4,30);
-    central.writeUInt32LE(offset,42);
-    directory.push(central,name);
-    files.push(local,name,raw);
-    offset += 30+name.length+raw.length;
-  }
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50);
-  end.writeUInt16LE(files.length/3,8);
-  end.writeUInt16LE(files.length/3,10);
-  end.writeUInt32LE(Buffer.concat(directory).length,12);
-  end.writeUInt32LE(offset,16);
-  return Buffer.concat([...files,...directory,end]);
-}
-
 describe("NPZ literal arrays", () => {
   const x = npy("2,",[1,2]), a = npy("2,",[3,1]);
   it.each([true,false])("reads binary64 and preserves a sum beyond binary64 precision (deflate %s)",async compressed => {
     const joint = npy("2, 2",[2**53,1,0,1],true);
-    const result = await npzPayload(zip({x,a,joint},compressed));
+    const result = await npzPayload(zip({x,a,joint},compressed),undefined,"columns");
     expect(result.b).toEqual(["9007199254740993","1"]);
     expect(check("transport",result).verdict).toBe("fits");
   });
@@ -108,6 +76,57 @@ describe("NPZ literal arrays", () => {
     const result = await npzPayload(zip({M1:x,pdf_M1:a,pdf2D_M2M1:npy("2, 2",[1,1,2,0]),M2:x}));
     expect(result.b).toEqual(["3","1"]);
     expect(result.thresholds).toEqual(["2.08"]);
+  });
+  it("requires the X axis for a square histogram and checks both orientations", async () => {
+    const a = [1,2,3,0,0,0,0,0];
+    const joint = a.flatMap(n => [0,0,0,0,0,0,0,n]);
+    const bytes = zip({x:npy("8,",a.map((_,i)=>i)),a:npy("8,",a),joint:npy("8, 8",joint)});
+    await expect(npzPayload(bytes)).rejects.toThrow(/matrix axis/);
+    const archive = await readNpz(bytes);
+    expect(archive.pairs[0]?.axis).toBe("choose");
+    expect(check("transport",archive.payload(0,"rows"))).toMatchObject({verdict:"fits",values:{unmatched_fraction:"0"}});
+    expect(check("transport",archive.payload(0,"columns")).values.unmatched_fraction).toBe("1");
+  });
+  it.each(["<",">"])("keeps exact float and integer values in %s byte order", async order => {
+    for (const type of ["i8","u8","i4","u4","f4","f8"]) {
+      const large = type === "u8" ? 2n**64n-1n : type === "i8" ? 2n**53n+1n : type === "u4" ? 2**32-1 : 4;
+      const second = type === "f4" ? 0.1 : 1;
+      const a = npy("2,",[large,second],false,order+type);
+      const joint = npy("2, 3",[large,0,0,0,0,second],false,order+type);
+      const result = await npzPayload(zip({x,a,joint}));
+      expect(result.a).toEqual([String(large),type === "f4" ? "13421773/134217728" : "1"]);
+      expect(result.b).toEqual(result.a);
+    }
+  });
+  it.each([-1,NaN,Infinity,-Infinity])("rejects invalid weight %s", async n => {
+    await expect(npzPayload(zip({x,a,b:npy("2,",[1,n])}))).rejects.toThrow(/finite and nonnegative/);
+  });
+  it("skips metadata and compares two vectors on the same grid", async () => {
+    const result = await npzPayload(zip({x,a,b:a,scalar:npy("",[1]),text:npy("1,",[0],false,"|S1"),
+      obj:npy("",[],false,"|O"),cube:npy("1, 1, 1",[2])}));
+    expect(result.labels).toEqual(["a","b"]);
+    expect(check("transport",result).verdict).toBe("fits");
+  });
+  it("accepts only the literal NumPy 2 globals in the protocol 3 grid member", async () => {
+    const grid = Buffer.alloc(500*8);
+    for (let i = 0; i < 500; ++i) grid.writeDoubleLE(i+1,i*8);
+    const obj = Buffer.concat([npy("",[],false,"|O"),Buffer.from([128,3]),
+      Buffer.from("cnumpy._core.multiarray\n_reconstruct\ncnumpy._core.multiarray\nscalar\n"),
+      // BINUNICODE x, BININT2 500, BINUNICODE f8, NEWFALSE, BINBYTES 4000.
+      Buffer.from([0x58,1,0,0,0,120,0x4d,244,1,0x58,2,0,0,0,102,56,0x89,0x42,160,15,0,0]),
+      grid,Buffer.from(".")]);
+    const weights = npy("500,",Array(500).fill(1));
+    const result = await npzPayload(zip({grid_PDF_data:obj,a:weights,b:weights}));
+    expect(result.x).toEqual(Array.from({length:500},(_,i)=>String(i+1)));
+  });
+  it("uses the two variable names to select the pulsar axis", async () => {
+    const archive = await readNpz(zip({M1:x,M2:x,COSI:x,pdf_M1:a,pdf_M2:a,
+      pdf2D_M2M1:npy("2, 2",[1,2,0,1]),pdf2D_M1COSI:npy("2, 2",[1,2,0,1])}));
+    expect(archive.pairs.map(p=>[p.x,p.b,p.axis])).toEqual([
+      ["M1","pdf2D_M2M1","columns"],["M2","pdf2D_M2M1","rows"],["M1","pdf2D_M1COSI","rows"]]);
+    expect(archive.payload(0).b).toEqual(["1","3"]);
+    expect(archive.payload(1).thresholds).toEqual([]);
+    expect(archive.payload(2).b).toEqual(["3","1"]);
   });
   it("rejects a bad checksum and an incompatible shape",async () => {
     const archive = zip({x,a,joint:npy("3, 3",Array(9).fill(1))});

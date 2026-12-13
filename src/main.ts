@@ -146,14 +146,11 @@ function readiness(input: FrameInput) {
   const ready = v?.status === "done" && v.engines?.consensus === "matched";
   status.classList.toggle("ready", ready);
   control("guide").classList.toggle("ready", ready);
-  const size = ready && v.engines?.wasmBytes ? (v.engines.wasmBytes/1000).toFixed(1) + " kB " : "";
-  text(el("engines"), ready ? "TS BigInt + " + size + "Rust WASM ✓"
+  text(el("engines"), ready ? "Verified live in this browser ✓"
     : v?.status === "failed" ? "The check failed."
-    : v?.status === "done" ? v.engines?.consensus === "mismatch" ? "The engines disagree." : "TypeScript BigInt only"
+    : v?.status === "done" ? v.engines?.consensus === "mismatch" ? "The checks disagree." : "Only one check ran."
     : !input.view && !el("notice").hidden ? el("notice").textContent! : "Checking the numbers in this browser…");
-  const amount = ready && v.result.display.unmatched_percent_lower;
-  text(el("first-result"), ready && released && amount
-    ? "Live check · PSR J0740+6620 (Zenodo 4773599): ≥ " + amount.replace(/^(\d+\.\d\d).*$/, "$1") + "% cannot match · " : ready ? "Engines agree · " : "");
+  text(el("first-result"), released ? "PSR J0740+6620 · Tables archived on Zenodo in 2021 · " : "");
 }
 
 const game = journey(store, sound, {

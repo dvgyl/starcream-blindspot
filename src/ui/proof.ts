@@ -93,7 +93,12 @@ function download(source: string, kind: string) {
 
 type Checked = Extract<VerdictState, {status:"done"}>;
 
-export function thresholdSummary(values: Readonly<Record<string,string>>) {
+export function exampleNote(input: FrameInput) {
+  if (input.app.chamber !== "tables" || input.app.userTables.status !== "example") return "";
+  return isGalton(input) ? GALTON_EXPECTED : "This gives no evidence against the published pulsar mass.";
+}
+
+export function thresholdSummary(values: Readonly<Record<string,string>>, labels: readonly string[] = ["Table A","Table B"]) {
   const percent = (key: string, upper = false) => {
     const value = mul(parseFractionString(values[key]!),fromInteger(100n));
     return (upper ? formatUpper : formatLower)(value,2);
@@ -101,7 +106,7 @@ export function thresholdSummary(values: Readonly<Record<string,string>>) {
   return Object.keys(values).filter(k => k.startsWith("threshold_gap@")).map(key => {
     const t = key.slice("threshold_gap@".length);
     const range = (id: string) => percent("tail_"+id+"_lower@"+t)+"–"+percent("tail_"+id+"_upper@"+t,true)+"%";
-    return "X ≥ "+t+": Table A allows "+range("a")+" · Table B allows "+range("b")+" · minimum gap ≥ "+percent(key)+" pp";
+    return "X ≥ "+t+": "+labels[0]+" allows "+range("a")+" · "+labels[1]+" allows "+range("b")+" · minimum gap ≥ "+percent(key)+" pp";
   });
 }
 
@@ -110,16 +115,18 @@ export function refereeReport(v: Checked, digests: readonly string[] = [], conte
   const agreement = engines?.consensus === "matched" ? "TS BigInt + Rust WASM agree."
     : engines?.consensus === "mismatch" ? "The engines disagree." : "Only TypeScript ran.";
   const fraction = r.values.unmatched_fraction;
+  const labels = v.document ? JSON.parse(v.document).payload.labels : undefined;
   return [
     "## Starcream referee report",
     "**Verdict** "+VERDICT_LABELS[r.verdict]+". "+r.headline,
     ...(fraction ? ["Exact share that cannot match: "+toFractionString(mul(parseFractionString(fraction),fromInteger(100n)))+"%."] : []),
-    ...thresholdSummary(r.values), agreement,
+    ...thresholdSummary(r.values,labels), agreement,
     ...digests.map((hash,i) => "Input "+(i+1)+" SHA-256: `"+hash+"`"),
     "Canonical input SHA-256: `"+r.payloadDigest+"`",
     ...(context ? [context] : []),
     "The check compares normalized weights in closed midpoint cells. It is not a statistical test. The arrays cannot identify production code.",
-    "Save the proof in the repository root. Run `python3 python/verify_parity.py starcream-transport.json`.",
+    "Download the proof. In its folder, run the following commands.",
+    "```sh\ngit clone https://github.com/dvgyl/starcream-blindspot && cd starcream-blindspot && cp ../starcream-transport.json . && python3 python/verify_parity.py starcream-transport.json\n```",
   ].join("\n\n");
 }
 
@@ -160,6 +167,23 @@ export function exportActions(host: HTMLElement, store: AppStore, input: FrameIn
   host.append(row);
 }
 
+function pulsarReplay() {
+  const file = "PSRpy/bin/compute_Shapiro_pdfs.py";
+  const source = (commit: string, lines: string) =>
+    "https://github.com/emmanuelfonseca/PSRpy/blob/"+commit+"/"+file+"#L"+lines;
+  return [
+    "PSRpy assigns SDpdfs['pdf_M1'] = pdf_M1_m1cosi. The author describes M1 as “less smeared out in this space”. The 0% mismatch between pdf_M1 and pdf2D_M1COSI follows by construction. It provides no independent confirmation.",
+    "The archive also contains pdf2D_M2M1. The README gives no warning about the difference. It tells users to run read_data.py, which is missing from all 17 files in Zenodo 4773599.",
+    "The 25 March 2021 code predates the 19 May release. Line 881 averages densities with np.mean. Line 914 computes n_steps but never uses it. The half-open np.arange on line 915 omits the highest occupied M1 bin in each M2 row. Line 922 scales the peak with * 0.5.",
+    "In the replay, this off-by-one error removes 10.3–18.3% of slice weight before normalization. Restoring the bin reduces the mismatch from 4.16% to 0.72%. The omitted bin explains most of the gap, beyond any smearing.",
+    "The replay reproduces the released GLS pdf2D_M2M1 tables within 5.7 × 10⁻¹⁷ in total variation. The archive lacks some metadata from the script. The replay cannot identify the exact production code.",
+    link("PSRpy · compute_Shapiro_pdfs.py · f75f22fd71bb · lines 881–922",source("f75f22fd71bb","881-L922")),
+    link("25 March 2021 · pdf_M1 assignment · line 1080",source("f75f22fd71bb","1080")),
+    link("6 June 2025 · 346496dc81fd · same pdf2D_M2M1 code · lines 895–960",source("346496dc81fd","895-L960")),
+    link("6 June 2025 · pdf_M1 assignment · line 1109",source("346496dc81fd","1109")),
+  ];
+}
+
 function research(input: FrameInput): HTMLElement[] {
   const { view } = input;
   if (!view) return [];
@@ -171,11 +195,10 @@ function research(input: FrameInput): HTMLElement[] {
         "Each blade is one bin. A closed cell includes the two midpoints next to its bin. Only cells that touch can exchange weight. The motion switch shows those limits. Both checks always use them.",
         "At the released cut, bins 233–457 (2.0735–2.4327 M☉) can send weight only to bins 232–458. The excess sets a lower bound on the unmatched weight.",
         "The minimum for a common mixture of three timing models uses bins 229–457 (2.0671–2.4327 M☉) and 228–458. DMX3.0 attains that minimum.",
-        "Public PSRpy code (compute_Shapiro_pdfs.py, line 943, committed 25 March 2021) resamples each M2 row with half-open np.arange, leaving the highest occupied M1 bin at zero after density averaging on line 909. Replaying this path reproduces the released GLS pdf2D_M2M1 planes to TV ≤ 5.7 × 10⁻¹⁷ (archive dict keys differ, so an unpublished post-processing step also ran).",
-        "Across all 96 archive pairs (8 files × 12 pairs), 67 have exact 0% unmatched weight, including pdf_M1 vs pdf2D_M1COSI (TV ≤ 3.4 × 10⁻¹⁶). Riley (2021) and Salmi (2024) used moments matching that consistent plane; Miller (2021) and Dittmann (2024) used independent Gaussian priors. The defect is a latent archive risk, not a known downstream radius error.",
+        ...pulsarReplay(),
+        "In the offline audit, 67 of 96 pairs matched exactly. The four radius studies that we checked give no evidence of a radius error from this table.",
         PULSAR_TAIL);
       const sources = section("Source",attribution.creator,link(attribution.title,attribution.source),
-        link("PSRpy · compute_Shapiro_pdfs.py (lines 909–950)","https://github.com/emmanuelfonseca/PSRpy/blob/346496dc81fd/PSRpy/bin/compute_Shapiro_pdfs.py"),
         attribution.license,
         "Starcream summed and normalized the tables, reconstructed two transfers and compared the weights. The original archives are unchanged.");
       return [panel,sources];
@@ -251,7 +274,8 @@ export function proofPage(host: HTMLElement, store: AppStore, input: FrameInput,
   if (readout(input).expected) card.dataset.tone = "expected";
   host.append(card);
   if (!trace && v?.status === "done" && !app.imported) {
-    if (isGalton(input)) host.append(label("p",GALTON_EXPECTED,"drawer-subtitle"));
+    const note = exampleNote(input);
+    if (note) host.append(label("p",note,"drawer-subtitle"));
     else if (app.chamber === "pulsar" && slot === "primary" && app.pulsarStage === "official") host.append(label("p",PULSAR_TAIL,"drawer-subtitle"));
   }
   if (v?.status === "done") {
@@ -341,22 +365,21 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
   const average = m2.find(r=>r.archive.endsWith("6620.ModelAveraged.npz"))!;
   const share = (average.enclosure[0]/1e10).toFixed(2);
   const matrix = section("Archive consistency matrix (96 pairs)",
-    "Offline exact-rational audit across all 8 files × 12 1D-vs-2D pairs in Zenodo 4773599: 67 of 96 pairs are exact 0% (including pdf_M1 vs pdf2D_M1COSI to TV ≤ 3.4 × 10⁻¹⁶). Only pdf2D_M2M1 has the 3.0–5.6% defect.",
+    "We checked 12 pairs in each of the 8 files in Zenodo 4773599. In 67 of 96 pairs, exactly 0% of the weight failed to match. Only pdf2D_M2M1 has a gap of 3.0–5.6%.",
     matrixTable(),
     "*DMXhybrid pdf_COSI vs pdf2D_DISTCOSI has 2.1 × 10⁻⁸% residue. The 4 exploratory noGLS archives show the same pattern: 3.01–4.33% on M1 and 3.20–4.64% on M2. Colour tiers (0%, <1%, ≥1%) are display groupings, not scientific limits.");
-  const cause = section("Public code cause & latent exposure",
-    "In public PSRpy (compute_Shapiro_pdfs.py, line 943, already present on 25 March 2021 before the 19 May 2021 Zenodo release), each M2 row is resampled with half-open np.arange(min_m1_slice, max_m1_slice, step), leaving the highest occupied M1 bin at zero after density averaging on line 909. Replaying this path on pdf2D_M2COSI reproduces the released GLS pdf2D_M2M1 planes to TV ≤ 5.7 × 10⁻¹⁷, and all 6 per-model peaks equal 0.5 (line 950). Archive keys omit script metadata, so an unpublished post-processing step also ran.",
-    "The Zenodo README states the GLS grids were supplied to external collaborators for radius analysis. Checking four NICER radius papers (Riley 2021, Miller 2021, Salmi 2024, Dittmann 2024) shows none used pdf2D_M2M1: Riley 2021 and Salmi 2024 match the moments of consistent pdf2D_M1COSI (0% unmatched), while Miller 2021 and Dittmann 2024 used independent Gaussian priors. With 1 version since 6 July 2021, no erratum and 1,637 unique downloads (1,727 fetches), the risk is latent for future reuse.",
-    link("PSRpy · compute_Shapiro_pdfs.py (lines 909–950)","https://github.com/emmanuelfonseca/PSRpy/blob/346496dc81fd/PSRpy/bin/compute_Shapiro_pdfs.py"),
+  const cause = section("PSRpy replay and risk of reuse",
+    ...pulsarReplay(),
+    "The README says that collaborators received the GLS grids for radius analysis. Riley (2021) and Salmi (2024) used moments consistent with pdf2D_M1COSI. Miller (2021) and Dittmann (2024) used independent Gaussian priors. We found no evidence that these studies used pdf2D_M2M1.",
     link("Fonseca et al. (2021) · Zenodo 4773599 · CC BY 4.0","https://zenodo.org/records/4773599"));
   const screen = section("40-record Zenodo prevalence screen",
-    "Combining the 21 pinned records below with 19 follow-up CC BY 4.0 astronomy, cosmology and neutrino archives gives 40 screened records. Only 3 release directly comparable paired 1D + 2D probability tables:",
+    "We screened 21 pinned records and 19 follow-up records. Only 3 of 40 records (K = 3) release comparable paired 1D and 2D probability tables. One came from the pinned sweep and two from the follow-up.",
     reading("Zenodo 4773599 · PSR J0740+6620","3.0–5.6% (material)"),
     reading("Zenodo 12702685 · SK+T2K (120 pairs)","≤ 0.0161% (small residue)"),
-    reading("Zenodo 23129899 · Planck w–wa","≤ 5.1 × 10⁻¹³ (pass)"),
-    "The SK+T2K residue was confirmed by two independent exact solvers (cause unknown; 187× smaller than PSR J0740). With K = 3 comparable archives, prevalence across all of science remains unmeasured.",
+    reading("Zenodo 23129899 · Zhao, Junjie (2026)","≤ 5.1 × 10⁻¹³ (pass)"),
+    "Two independent exact solvers confirmed the SK+T2K residue. Its cause is unknown. Three comparable archives cannot establish how often this problem occurs across science.",
     link("SK+T2K joint oscillation release · Zenodo 12702685","https://zenodo.org/records/12702685"),
-    link("Planck w–wa release · Zenodo 23129899","https://zenodo.org/records/23129899"));
+    link("Zhao, Junjie (2026) · Conformal scalar-tensor dark-sector release with Planck 2018 w–wa CSVs · Zenodo 23129899 · CC BY 4.0","https://zenodo.org/records/23129899"));
   const lead = section("The companion mass",
     "The pinned offline sweep checked the M2 marginal of the two-mass table against the released M2 distribution.",
     `About ${share}% cannot match in ModelAveraged. All ${noGls} noGLS archives also have unmatched weight.`,
@@ -366,11 +389,15 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
   for (const sample of m2) lead.append(reading(sample.archive.replace("gridPDFs.J0740+6620.","").replace(".npz",""),"["+sample.enclosure.join(", ")+"]"));
   const list = section("Pinned release sweep (21 records)",
     `The pinned sweep examined ${records.length} public records: ${full} full passes, ${structure} structure-only pass, ${findings} finding (Zenodo 4773599), ${noGrids} without comparable grids and ${excluded} excluded for a missing licence. The records include NICER, NANOGrav, GWTC-3 and equation-of-state data.`,
-    "A release without comparable grids has no transport result.");
+    "The 9 PASS records cover 1D kernel density estimates, quantile tables, sample weights and population curves. None supplies paired 1D and 2D grids. The hash below identifies only the pinned sweep summary.",
+    reading("Source SHA-256 · sweep_summary.json",input.observations.sha256["sweep_summary.json"]!));
   for (const row of records) {
     const item = label("div","","record-row");
     item.append(label("strong",row.status),link(String(row.id)+" · "+row.title,"https://zenodo.org/records/"+row.id));
     list.append(item);
   }
-  host.append(matrix,cause,screen,lead,list,reading("Source SHA-256",input.observations.sha256["sweep_summary.json"]!));
+  const offline = label("section","");
+  offline.append(label("h3","Offline audit summary (reproducible via scripts and --audit-npz)"),
+    label("p","Run pnpm verify --audit-npz FILE.npz for each archive to check its table pairs."),matrix,cause,screen);
+  host.append(offline,lead,list);
 }

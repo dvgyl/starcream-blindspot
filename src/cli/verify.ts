@@ -4,6 +4,8 @@
  *   node src/cli/verify.ts [options] <evidence.json>
  *   node src/cli/verify.ts [options] --recipe <name> --dir <folder with pinned files>
  *
+ *   node src/cli/verify.ts --audit-npz <file.npz> [--json | --markdown]
+ *
  * Options:
  *   --assume key=value   kind-specific assumption (repeatable), for example d=1/10 or t=1/2
  *   --places N           decimal places for display strings (default 10)
@@ -12,8 +14,9 @@
  *   --parity             print only {kind, verdict, values} (the Python parity view)
  *   --export FILE        write the canonical StarcreamEvidence/v1 document to FILE
  *
- * Output: canonical JSON on stdout. Exit code 0 for a verdict, 1 for "check-failed", 2 for usage errors.
+ * Output: Markdown for NPZ audits by default. Other commands write canonical JSON on stdout. Exit code 0 for a verdict, 1 for "check-failed", 2 for usage errors.
  */
+import { auditNpz } from "./audit-npz.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { canonicalJson } from "../exact/digest.ts";
@@ -25,7 +28,7 @@ import { runRequest } from "../worker/protocol.ts";
 import type { TamperRequest, VerifySource } from "../worker/protocol.ts";
 
 function usage(message: string): never {
-  process.stderr.write(`${message}\nusage: node src/cli/verify.ts [--assume k=v] [--places N] [--tamper path] [--delta N] [--parity] [--export FILE] (<file.json> | --recipe NAME --dir DIR)\n`);
+  process.stderr.write(`${message}\nusage: node src/cli/verify.ts [--assume k=v] [--places N] [--tamper path] [--delta N] [--parity] [--export FILE] (<file.json> | --recipe NAME --dir DIR)\n       node src/cli/verify.ts --audit-npz FILE [--markdown | --json]\n`);
   process.exit(2);
 }
 
@@ -107,4 +110,16 @@ export function main(argv: readonly string[]): number {
   return result.verdict === "check-failed" ? 1 : 0;
 }
 
-process.exitCode = main(process.argv.slice(2));
+const args = process.argv.slice(2);
+if (args.includes("--audit-npz")) {
+  const options = args.filter(arg => arg !== "--markdown" && arg !== "--json");
+  if (options.length !== 2 || options[0] !== "--audit-npz" || options[1]!.startsWith("--") || args.length > 3) {
+    usage("give one NPZ file and at most one output format");
+  }
+  try {
+    process.stdout.write(await auditNpz(options[1]!,args.includes("--json"))+"\n");
+  } catch (error) {
+    process.stderr.write((error instanceof Error ? error.message : String(error))+"\n");
+    process.exitCode = 1;
+  }
+} else process.exitCode = main(args);

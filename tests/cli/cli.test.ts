@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { npy, zip } from "../npz-fixture.ts";
+import { sha256Hex } from "../../src/exact/digest.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +13,36 @@ function cli(...args: string[]) {
 }
 
 describe("CLI", () => {
+  it("audits every 1D and 2D pair as Markdown or JSON", () => {
+    const dir = mkdtempSync(join(tmpdir(),"starcream-npz-"));
+    try {
+      const path = join(dir,"pairs.npz");
+      const bytes = zip({x:npy("3,",[0,1,2]),a:npy("3,",[1,0,0]),
+        bad:npy("3, 2",[0,0,0,0,1,0]),good:npy("3, 2",[1,0,0,0,0,0])},true);
+      writeFileSync(path,bytes);
+      const md = cli("--audit-npz",path);
+      expect(md.code).toBe(0);
+      expect(md.stdout).toContain("bad | rows | excluded | 100.0000000000%");
+      expect(md.stdout).toContain("good | rows | fits | 0%");
+      expect(cli("--audit-npz",path,"--markdown").stdout).toBe(md.stdout);
+      const result = cli("--audit-npz",path,"--json");
+      expect(JSON.parse(result.stdout)).toMatchObject({sha256:sha256Hex(bytes),pairs:[
+        {matrix:"bad",unmatched_fraction:"1"},{matrix:"good",unmatched_fraction:"0"}]});
+    } finally { rmSync(dir,{recursive:true,force:true}); }
+  });
+
+  it("reports both conditional results for an unnamed square matrix", () => {
+    const dir = mkdtempSync(join(tmpdir(),"starcream-square-"));
+    try {
+      const path = join(dir,"square.npz");
+      writeFileSync(path,zip({x:npy("3,",[0,1,2]),a:npy("3,",[1,0,0]),
+        joint:npy("3, 3",[0,0,1,0,0,0,0,0,0])}));
+      const result = cli("--audit-npz",path,"--json");
+      expect(JSON.parse(result.stdout).pairs).toMatchObject([
+        {axis:"rows",ambiguous:true,verdict:"fits"},{axis:"columns",ambiguous:true,verdict:"excluded"}]);
+    } finally { rmSync(dir,{recursive:true,force:true}); }
+  });
+
   it("exit 0 for a verdict, with canonical JSON on stdout", () => {
     const r = cli("--parity", join(PARITY_DIR, "transport-deficit.json"));
     expect(r.code).toBe(0);

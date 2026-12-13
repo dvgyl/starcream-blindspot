@@ -50,7 +50,7 @@
         <strong>Table audits</strong>
         <button data-room="pulsar" aria-current="page">Pulsar (PSR J0740+6620)</button>
         <button data-room="tables">Your tables (CSV / NPZ)</button>
-        <strong>More exact certificates</strong>
+        <strong>Additional certificates</strong>
         <button data-room="cosmology">Dark energy (DESI DR2)</button>
         <button data-room="qcd">Dense matter (Neutron star)</button>
       </nav>
@@ -90,14 +90,14 @@
           <div class="anchor" id="subject" hidden></div>
           <div class="anchor" id="probe" hidden></div>
           <div class="anchor" id="threshold-marker" hidden>
-            <div class="cut-label">2.08 M☉ <span id="blue-tail"></span> <span id="gold-tail"></span></div>
+            <div class="cut-label">2.08&nbsp;<span class="solar">M<sub>☉</sub></span> <span id="blue-tail"></span> <span id="gold-tail"></span></div>
           </div>
           <div class="anchor" id="wheel" hidden>
             <div class="proof-unit">
               <div class="loupe" id="loupe" hidden></div>
-              <button class="proof-button" id="proof-action" title="Tamper 1 digit" aria-label="Tamper 1 digit">
+              <button class="proof-button" id="proof-action" title="Tamper witness −1" aria-label="Tamper witness −1">
                 <span class="odometer" id="wheel-value"></span>
-                <span class="proof-label"><svg viewBox="0 0 24 24"><path d="M19 9A8 8 0 1 0 19 16M19 4v6h-6"/></svg><span>Tamper 1 digit</span></span>
+                <span class="proof-label"><svg viewBox="0 0 24 24"><path d="M19 9A8 8 0 1 0 19 16M19 4v6h-6"/></svg><span>Tamper witness −1</span></span>
               </button>
             </div>
           </div>
@@ -114,6 +114,7 @@
           </ul>
           <p id="excess"></p>
           <p id="audit-status" role="status"></p>
+          <button id="open-sweep" aria-haspopup="dialog" hidden>96-pair matrix &amp; PSRpy cause →</button>
         </div>
         <aside id="adjustments" class="flyout" aria-label="Instrument" hidden>
           <header><h2 id="instrument-name">The missing weight</h2>
@@ -140,7 +141,7 @@
             </button>
             <button id="step-next" title="Next setting" aria-label="Next setting"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
           </div>
-          <button id="edit-shortcut" aria-label="Tamper 1 digit" title="Tamper 1 digit">
+          <button id="edit-shortcut" aria-label="Tamper witness −1" title="Tamper witness −1">
             <svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="7.5"/><path d="m12 12 3-3"/></svg>
           </button>
           <button id="upload-shortcut" hidden aria-label="Choose CSV, TSV, JSON or NPZ" title="Choose CSV, TSV, JSON or NPZ"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 9l6-6 6 6M4 15v5h16v-5"/></svg></button>
@@ -175,7 +176,7 @@
       </header>
       <h2 class="wordmark" id="opening" tabindex="-1" autofocus>starcream</h2>
       <div class="opening-copy">
-        <p id="tagline">Same star. Two archived tables. ~50% vs ~55% above 2.08 M☉.</p>
+        <p id="tagline">Same star. Two archived tables. ~50% vs ~55% above 2.08&nbsp;<span class="solar">M<sub>☉</sub></span>.</p>
         <div id="readiness" role="status"><span id="first-result"></span><span id="engines">Checking…</span></div>
       </div>
       <div class="entry-actions">

@@ -1,6 +1,6 @@
 import { MAX_TRANSPORT_NODES } from "../checks/transport.ts";
 import { binary64ToRational } from "../exact/ieee754.ts";
-import { sum, toFractionString } from "../exact/rational.ts";
+import { fromInteger, sum, toFractionString, ZERO } from "../exact/rational.ts";
 
 export const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -84,7 +84,7 @@ async function* members(bytes: Uint8Array) {
     const n = r.u16(), extra = r.u16(), comment = r.u16();
     r.take(8);
     const local = r.u32(), name = r.text(n);
-    requireData(name.endsWith(".npy") && n <= 512, "Each archive member must be a NumPy array.");
+    requireData(n <= 512);
     r.take(extra + comment);
     const file = new Reader(bytes);
     file.pos = local;
@@ -102,7 +102,7 @@ async function* members(bytes: Uint8Array) {
     let check = -1;
     for (const byte of data) check = (check >>> 8) ^ crcTable[(check ^ byte) & 255]!;
     requireData((~check >>> 0) === crc, "The archive checksum failed.");
-    yield { name: name.slice(0,-4), data };
+    if (name.endsWith(".npy")) yield { name: name.slice(0,-4), data };
   }
   requireData(r.pos === end);
 }
@@ -110,14 +110,18 @@ async function* members(bytes: Uint8Array) {
 interface ArrayData {
   shape: number[];
   fortran: boolean;
-  values: Float64Array;
+  values: Float64Array | BigInt64Array | BigUint64Array;
 }
 
 // Only walk protocol 3 literal buffers in the grid_PDF_data layout. Nothing
 // on the pickle stack is constructed, imported, invoked or deserialized.
 function gridLiterals(r: Reader, save: (name: string, a: ArrayData) => void) {
   requireData(r.byte() === 0x80 && r.byte() === 3, "Unsupported pickle protocol.");
-  const allowed = new Set(["numpy.core.multiarray _reconstruct","numpy ndarray","numpy dtype","numpy.core.multiarray scalar"]);
+  const allowed = new Set(["numpy ndarray","numpy dtype"]);
+  for (const mod of ["numpy.core.multiarray","numpy._core.multiarray"]) {
+    allowed.add(mod+" _reconstruct");
+    allowed.add(mod+" scalar");
+  }
   let key = "", order: boolean | undefined;
   let dimensions: number[] = [];
   let float64 = false;
@@ -143,7 +147,7 @@ function gridLiterals(r: Reader, save: (name: string, a: ArrayData) => void) {
         requireData(dimensions.every(n => n === 500), "Unexpected pulsar grid dimensions.");
         const raw = r.take(r.u32());
         requireData(raw.length === 8 * 500 ** dimensions.length);
-        save(key, { shape: dimensions, fortran: order, values: floats(raw, true) });
+        save(key, { shape: dimensions, fortran: order, values: numbers(raw, "<f8") });
         key = "";
         break;
       }
@@ -160,9 +164,20 @@ function gridLiterals(r: Reader, save: (name: string, a: ArrayData) => void) {
   throw new Error("The pickle stream is too long.");
 }
 
-function floats(raw: Uint8Array, little: boolean) {
+function numbers(raw: Uint8Array, type: string) {
   const view = new DataView(raw.buffer,raw.byteOffset,raw.length);
-  return Float64Array.from({ length: raw.length / 8 }, (_,i) => view.getFloat64(8*i,little));
+  const little = type[0] === "<";
+  const length = raw.length / Number(type[2]);
+  // Keep every bit of 64-bit counts. Float32 and 32-bit integers widen exactly.
+  switch (type.slice(1)) {
+    case "i8": return BigInt64Array.from({length},(_,i) => view.getBigInt64(8*i,little));
+    case "u8": return BigUint64Array.from({length},(_,i) => view.getBigUint64(8*i,little));
+    case "i4": return Float64Array.from({length},(_,i) => view.getInt32(4*i,little));
+    case "u4": return Float64Array.from({length},(_,i) => view.getUint32(4*i,little));
+    case "f4": return Float64Array.from({length},(_,i) => view.getFloat32(4*i,little));
+    case "f8": return Float64Array.from({length},(_,i) => view.getFloat64(8*i,little));
+    default: throw new Error("Unsupported numeric type.");
+  }
 }
 
 function numpy(name: string, data: Uint8Array, save: (name: string, a: ArrayData) => void) {
@@ -173,76 +188,150 @@ function numpy(name: string, data: Uint8Array, save: (name: string, a: ArrayData
   const length = version === 1 ? r.u16() : r.u32();
   requireData(length < 65536);
   const header = r.text(length);
+  if (/^\{\s*'descr':\s*\[/.test(header)) return; // Structured metadata.
   const match = /^\{\s*'descr':\s*'([^']+)',\s*'fortran_order':\s*(True|False),\s*'shape':\s*\(([\d, ]*)\),?\s*\}\s*$/.exec(header);
   requireData(match, "Unsupported NumPy array header.");
   const [,type,order,dims] = match;
   if (type === "|O" && name === "grid_PDF_data" && !dims) return gridLiterals(r,save);
-  requireData(type === "<f8" || type === ">f8", "Use binary64 NumPy arrays.");
-  const shape = dims!.replace(/,\s*$/,"").split(",").map(Number);
-  requireData(shape.length <= 2 && shape.every(n => n > 0 && Number.isSafeInteger(n)));
-  requireData(shape.reduce((n,d) => n*d,8) === data.length-r.pos);
-  save(name, { shape, fortran: order === "True", values: floats(data.subarray(r.pos),type === "<f8") });
+  if (!dims?.trim() || !/^[<>][fiu][48]$/.test(type!)) return;
+  const shape = dims.replace(/,\s*$/,"").split(",").map(Number);
+  if (shape.length > 2 || shape.includes(0)) return;
+  requireData(shape.every(Number.isSafeInteger));
+  requireData(shape.reduce((n,d) => n*d,Number(type![2])) === data.length-r.pos);
+  save(name, { shape, fortran: order === "True", values: numbers(data.subarray(r.pos),type!) });
 }
 
-export async function npzPayload(bytes: Uint8Array, thresholds?: readonly string[]) {
-  const arrays = new Map<string,ArrayData>();
-  for await (const {name,data} of members(bytes)) numpy(name,data,(key,a) => {
-    requireData(!arrays.has(key), "Duplicate array name.");
-    arrays.set(key,a);
-  });
-  const names = [...arrays.keys()];
-  const vectors = names.filter(k => arrays.get(k)!.shape.length === 1);
-  const matrices = names.filter(k => arrays.get(k)!.shape.length === 2);
-  const increasing = (k: string) => arrays.get(k)!.values.every((x,i,v) => Number.isFinite(x) && (!i || x > v[i-1]!));
-  const pulsar = vectors.includes("M1") && vectors.includes("pdf_M1") && matrices.includes("pdf2D_M2M1");
-  const indexed = vectors.length === 1 && matrices.length === 1;
-  if (indexed) {
-    const n = arrays.get(vectors[0]!)!.values.length;
-    requireData(n <= MAX_TRANSPORT_NODES);
-    arrays.set("",{shape:[n], fortran:false, values:Float64Array.from({length:n},(_,i)=>i)});
+export type MatrixAxis = "rows" | "columns";
+export interface NpzPair {
+  x: string;
+  a: string;
+  b: string;
+  axis: MatrixAxis | "choose" | "vector";
+  pulsar: boolean;
+}
+
+function increasing(values: ArrayData["values"]) {
+  if (values.length > MAX_TRANSPORT_NODES) return false;
+  for (let i = 0; i < values.length; ++i) {
+    const n = values[i]!;
+    if (typeof n === "number" && !Number.isFinite(n)) return false;
+    if (i > 0 && n <= values[i-1]!) return false;
   }
-  const grids = indexed ? [""] : vectors.filter(increasing);
-  const preferred = grids.filter(k => /^(x|grid|m1|axis_x|grid_x|x_grid)$/i.test(k));
-  const candidates = [];
-  for (const x of preferred.length ? preferred : grids) {
-    const grid = arrays.get(x)!.values;
-    if (grid.length > MAX_TRANSPORT_NODES) continue;
-    for (const a of vectors) {
-      if (pulsar && (x !== "M1" || a !== "pdf_M1")) continue;
-      if (x === a || arrays.get(a)!.values.length !== grid.length) continue;
-      for (const b of matrices) {
-        if (arrays.get(b)!.shape.includes(grid.length)) candidates.push({x,a,b});
+  return true;
+}
+
+function findPairs(arrays: Map<string,ArrayData>) {
+  const vectors = [...arrays.keys()].filter(k => arrays.get(k)!.shape.length === 1);
+  const matrices = [...arrays.keys()].filter(k => arrays.get(k)!.shape.length === 2);
+  const pairs: NpzPair[] = [];
+  // In PSRpy the first variable names the rows and the second names the columns.
+  for (const b of matrices) {
+    const match = /^pdf2D_(M1|M2|COSI|DIST)(M1|M2|COSI|DIST)$/.exec(b);
+    if (!match) continue;
+    for (const [i,x] of match.slice(1).entries()) {
+      const a = "pdf_"+x, size = arrays.get(b)!.shape[i]!;
+      if (vectors.includes(x) && vectors.includes(a) && arrays.get(x)!.values.length === size &&
+          arrays.get(a)!.values.length === size && increasing(arrays.get(x)!.values)) {
+        const pair: NpzPair = {x,a,b,axis:i === 0 ? "rows" : "columns",pulsar:true};
+        if (x === "M1" && b === "pdf2D_M2M1") pairs.unshift(pair);
+        else pairs.push(pair);
       }
     }
   }
-  const pair = pulsar ? candidates.find(c => c.x === "M1" && c.a === "pdf_M1" && c.b === "pdf2D_M2M1")
-    : candidates.length === 1 ? candidates[0] : undefined;
-  requireData(pair,"Use one increasing grid (x), a 1D weight array and a 2D array with a matching axis.");
-  const grid = arrays.get(pair.x)!.values, joint = arrays.get(pair.b)!;
+  if (pairs.length) return pairs;
+
+  // A single weight vector needs no explicit grid for an index comparison.
+  if (vectors.length === 1 && matrices.length) {
+    const n = arrays.get(vectors[0]!)!.values.length;
+    requireData(n <= MAX_TRANSPORT_NODES);
+    arrays.set("",{shape:[n],fortran:false,values:Float64Array.from({length:n},(_,i)=>i)});
+  }
+  const grids = vectors.length === 1 ? [""] : vectors.filter(k => increasing(arrays.get(k)!.values));
+  const named = grids.filter(k => /^(x|grid|axis_x|grid_x|x_grid)$/i.test(k));
+  for (const x of grids) {
+    const n = arrays.get(x)!.values.length;
+    if (!named.includes(x) && named.some(k => arrays.get(k)!.values.length === n)) continue;
+    const weights = vectors.filter(k => k !== x && !named.includes(k) && arrays.get(k)!.values.length === n);
+    for (const [i,a] of weights.entries()) {
+      for (const b of matrices) {
+        const [rows,cols] = arrays.get(b)!.shape;
+        if (rows !== n && cols !== n) continue;
+        pairs.push({x,a,b,axis:rows === cols ? "choose" : rows === n ? "rows" : "columns",pulsar:false});
+      }
+      for (const b of weights.slice(i+1)) pairs.push({x,a,b,axis:"vector",pulsar:false});
+      requireData(pairs.length <= 8192, "Too many possible pairs. Keep only the arrays for this check.");
+    }
+  }
+  requireData(pairs.length, "Use an increasing grid and two weights, or a weight vector and a matrix with a matching axis.");
+  return pairs;
+}
+
+const exact = (n: number | bigint) => typeof n === "bigint" ? fromInteger(n) : binary64ToRational(n);
+function weight(n: number | bigint) {
+  requireData(n >= 0 && (typeof n === "bigint" || Number.isFinite(n)), "Weights must be finite and nonnegative.");
+  return exact(n);
+}
+
+function marginal(joint: ArrayData, axis: MatrixAxis) {
   const [rows,cols] = joint.shape as [number,number];
-  const across = cols === grid.length;
-  const weight = (x: number) => {
-    requireData(x >= 0 && Number.isFinite(x),"Weights must be finite and nonnegative.");
-    return binary64ToRational(x);
-  };
-  const b = Array.from(grid,(_,i) => {
-    // Bound temporary storage even if a matrix has millions of rows.
-    let total = binary64ToRational(0);
+  const across = axis === "columns";
+  return Array.from({length:across ? cols : rows},(_,i) => {
+    // Bound temporary storage even if the other dimension has millions of cells.
+    let total = ZERO;
     const count = across ? rows : cols;
     for (let start = 0; start < count; start += 1024) {
       const chunk = [total];
-      for (let j = start; j < Math.min(count, start+1024); ++j) {
+      for (let j = start; j < Math.min(count,start+1024); ++j) {
         const row = across ? j : i, col = across ? i : j;
-        chunk.push(weight(joint.values[joint.fortran ? col*rows+row : row*cols+col]!));
+        const value = joint.values[joint.fortran ? col*rows+row : row*cols+col]!;
+        if (value !== 0 && value !== 0n) chunk.push(weight(value));
       }
       total = sum(chunk);
     }
     return toFractionString(total);
   });
-  return {
-    x: Array.from(grid,x => toFractionString(binary64ToRational(x))),
-    a: Array.from(arrays.get(pair.a)!.values,x => toFractionString(weight(x))), b,
-    labels: [pair.a, pair.b + (across ? " (column sums)" : " (row sums)")],
-    unit: pulsar ? "solar mass" : indexed ? "zero-based index" : "", scope: "weights as given", thresholds: thresholds ?? (pulsar ? ["2.08"] : []),
-  };
+}
+
+export async function readNpz(bytes: Uint8Array) {
+  const arrays = new Map<string,ArrayData>();
+  for await (const {name,data} of members(bytes)) numpy(name,data,(key,a) => {
+    requireData(key && !arrays.has(key), "Empty or duplicate array name.");
+    arrays.set(key,a);
+  });
+  const pairs = findPairs(arrays);
+  // A multi-vector audit can reuse the same marginal for several comparisons.
+  const sums = new Map<string,string[]>();
+  function column(name: string, axis: MatrixAxis | "vector") {
+    const key = axis+":"+name;
+    let result = sums.get(key);
+    if (!result) {
+      const array = arrays.get(name)!;
+      result = axis === "vector"
+        ? Array.from({length:array.values.length},(_,i) => toFractionString(weight(array.values[i]!)))
+        : marginal(array,axis);
+      sums.set(key,result);
+    }
+    return result;
+  }
+  function payload(index: number, choice?: MatrixAxis, thresholds?: readonly string[]) {
+    const pair = pairs[index];
+    requireData(pair,"Choose a pair.");
+    const axis = pair.axis === "choose" ? choice : pair.axis;
+    requireData(axis, "Choose the matrix axis for X.");
+    const {x,a,b,pulsar} = pair;
+    const grid = arrays.get(x)!.values;
+    const suffix = axis === "vector" ? "" : axis === "rows" ? " (row sums)" : " (column sums)";
+    return {
+      x: Array.from({length:grid.length},(_,i) => toFractionString(exact(grid[i]!))),
+      a: column(a,"vector"), b: column(b,axis),
+      labels: [a,b+suffix], scope: "weights as given",
+      unit: !x ? "zero-based index" : pulsar && (x === "M1" || x === "M2") ? "solar mass" : "",
+      thresholds: thresholds ?? (pulsar && x === "M1" ? ["2.08"] : []),
+    };
+  }
+  return {pairs,payload};
+}
+
+export async function npzPayload(bytes: Uint8Array, thresholds?: readonly string[], axis?: MatrixAxis) {
+  return (await readNpz(bytes)).payload(0,axis,thresholds);
 }

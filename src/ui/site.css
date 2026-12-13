@@ -9,7 +9,7 @@
   --gold: #e8b45d;
   --edge: #ac926047;
   --fine: #ded4c320;
-  --vermilion: #ff806b;
+  --vermilion: #ff917d;
   --surface: #1c1e1c;
   --sans: Geist, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -23,11 +23,11 @@
   --paper: #ede8dc;
   --ink: #232321;
   --soft: #45433d;
-  --muted: #555047;
-  --gold: #6f4305;
+  --muted: #454139;
+  --gold: #613800;
   --edge: #74511954;
   --fine: #332b212e;
-  --vermilion: #922514;
+  --vermilion: #811e0e;
   --surface: #f7f3e9;
 }
 * { box-sizing: border-box; }
@@ -93,7 +93,7 @@ body, .mast, #evidence { transition: background-color .55s ease, color .37s; }
   box-shadow: 0 4px 18px #0006;
 }
 .proof-button:hover:not(:disabled) { color: #ffe3a9; border-color: #ffdb95; box-shadow: 0 0 0 3px #ffde8e38; }
-.odometer { font: 14px/1.4 var(--mono); letter-spacing: 1.5px; padding: 5px 14px 4px; color: #f4e6d0; }
+.odometer { font: 14px/1.4 var(--sans); padding: 5px 14px 4px; color: #f4e6d0; }
 .odometer b { display: inline-block; color: #211905; background: #ebbf75; border-radius: 2px; padding: 0 2px; margin-left: 2px; animation: detent .39s; }
 @keyframes detent { from { transform: rotateX(-120deg) translateY(-10px); } }
 .proof-label { border-top: 1px solid #e8b45d41; display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 12px; }
@@ -231,7 +231,7 @@ body, .mast, #evidence { transition: background-color .55s ease, color .37s; }
     linear-gradient(90deg,#080a0dc2,transparent 42%),
     radial-gradient(ellipse at 60% 48%,transparent 55%,#03050a4f);
 }
-[data-light="day"] .atmosphere { background: linear-gradient(#f3ebded9,transparent 23%,transparent 70%,#f0e9dcef),linear-gradient(90deg,#efe9ddea 1%,transparent 41%); }
+[data-light="day"] .atmosphere { background: linear-gradient(#f3ebdeed 8%,transparent 23%,transparent 70%,#f0e9dcf5 92%),linear-gradient(90deg,#efe9ddea 1%,transparent 41%); }
 [data-environment="space"] .atmosphere { background: linear-gradient(#02040bbf 9%,transparent 20%,transparent 68%,#02040bcb 92%),linear-gradient(90deg,#0306106b,transparent 36%); }
 .intro {
   position: absolute; bottom: var(--air); left: var(--gutter); max-width: 28vw; pointer-events: none;
@@ -320,7 +320,7 @@ h1.words { font-size: clamp(29px,3.5vw,58px); letter-spacing: -.046em; }
   #flat-panel text { font-size: 21px; }
   [data-view="flat"] #wheel { left: 50%; }
   #observatory .atmosphere {
-    --shade: color-mix(in srgb, var(--paper) 78%, transparent);
+    --shade: color-mix(in srgb, var(--paper) 89%, transparent);
     background: linear-gradient(var(--shade) 30%, transparent 43%, transparent 69%, var(--shade) 84%);
   }
 }
@@ -380,3 +380,8 @@ h1.words { font-size: clamp(29px,3.5vw,58px); letter-spacing: -.046em; }
   .mast .identity #journey svg { display: block; }
   .mast .identity #journey span { display: none; }
 }
+.solar { white-space: nowrap; letter-spacing: normal; }
+.solar sub { font: .81em/0 "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif; vertical-align: -.16em; }
+#open-sweep { pointer-events: auto; min-height: 32px; padding: 0; color: var(--gold); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.odometer > span { font-family: var(--mono); letter-spacing: .04em; }
+.loupe .witness-change { font: 12px/1.5 var(--mono); letter-spacing: 0; color: #f8e8c7; margin: 5px 0; }

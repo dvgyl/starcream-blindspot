@@ -5,8 +5,9 @@ import type { AppStore, SlotName } from "../app/state.ts";
 import { MAX_DOCUMENT_BYTES } from "../evidence/document.ts";
 import { browserWorkerFactory, VerifyClient } from "../worker/client.ts";
 import type { PanelActions } from "./controls.ts";
-import { isGalton } from "../app/readout.ts";
-import { exportActions, thresholdSummary, action, engineCard, proofPage, reading, sweepPage } from "./proof.ts";
+import type { MatrixAxis } from "../adapters/npz.ts";
+import { isGalton, seriesNames } from "../app/readout.ts";
+import { exampleNote, exportActions, thresholdSummary, action, engineCard, proofPage, reading, sweepPage } from "./proof.ts";
 import { activeSlot, control, el, label } from "./presentation.ts";
 
 type Tab = "proof" | "trace" | "sweep" | "drop";
@@ -107,10 +108,10 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
   let lastImport: ReturnType<AppStore["getState"]>["userTables"] | undefined;
   const csv = (text: string, name = "Pasted.csv") => new File([text],name,{ type:"text/csv" });
 
-  function submit() {
+  function submit(pair = 0, axis?: MatrixAxis) {
     if (!file) return;
     window.clearTimeout(timer);
-    store.readUserFile({file, ...(matrixMode && matrix && {matrix}), ...(columns && {columns}),
+    store.readUserFile({file, matrixMode, pair, ...(axis && {axis}), ...(matrixMode && matrix && {matrix}), ...(columns && {columns}),
       ...(threshold.trim() && {thresholds:[threshold.trim()]})});
   }
 
@@ -124,6 +125,7 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     if (matrixMode && file && !matrix && !/\.(json|npz)$/i.test(next.name)) matrix = next;
     else {
       file = next;
+      threshold = "";
       columns = undefined;
       if (!matrixMode || matrix && file && lastImport?.status === "loaded" || /\.(json|npz)$/i.test(next.name)) {
         matrixMode = false;
@@ -149,11 +151,12 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     }
     if (changed && local.needsMatrix) matrixMode = true;
     if (changed && local.status === "example") {
-      threshold = input.app.tablesExample === "pulsar" ? "2.08" : "";
+      threshold = local.threshold ?? (input.app.tablesExample === "pulsar" ? "2.08" : "");
       file = matrix = columns = undefined;
       matrixMode = false;
     }
-    if (changed && local.status === "loaded" && !threshold && /\.npz$/i.test(local.name)) {
+    if (changed && local.npz) file = local.npz.file;
+    if (changed && local.status === "loaded" && local.npz) {
       threshold = JSON.parse(new TextDecoder().decode(local.document)).payload.thresholds?.[0] ?? "";
     }
     const box = label("section","","drop-zone");
@@ -255,17 +258,50 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
       });
       body.append(pickers);
     }
+    if (tables && local.npz && !matrixMode) {
+      const {pairs,index,axis,file:archive} = local.npz;
+      const pair = pairs[index]!;
+      const pickers = label("div","","column-pickers npz-pickers");
+      const item = label("label","Pair");
+      const select = document.createElement("select");
+      select.id = "npz-pair";
+      for (const [i,p] of pairs.entries()) {
+        const left = p.pulsar ? p.x : (p.x || "Index")+" · "+p.a;
+        select.append(new Option(left+" vs "+p.b,String(i)));
+      }
+      select.value = String(index);
+      select.onchange = () => {
+        threshold = "";
+        file = archive;
+        submit(Number(select.value));
+      };
+      item.append(select);
+      pickers.append(item);
+      if (pair.axis === "choose") {
+        const axisLabel = label("label","Matrix axis");
+        const axes = document.createElement("select");
+        axes.id = "matrix-axis";
+        const prompt = new Option("Choose the X axis","");
+        prompt.disabled = true;
+        axes.append(prompt,new Option("Rows = X (np.histogram2d)","rows"),new Option("Columns = X","columns"));
+        axes.value = axis ?? "";
+        axes.onchange = () => { file = archive; submit(index,axes.value as MatrixAxis); };
+        axisLabel.append(axes);
+        pickers.append(axisLabel);
+      }
+      body.append(pickers);
+    }
     const question = label("label","Threshold question (e.g. X ≥ 2.08)","threshold");
     const field = document.createElement("input");
     field.id = "threshold";
     field.placeholder = "Optional";
-    field.disabled = tables && (local.status === "reading" || v?.status === "checking" && local.status === "example");
+    field.disabled = tables && (local.status === "reading" || local.status === "choose" || v?.status === "checking" && local.status === "example");
     field.value = threshold;
     field.inputMode = "decimal";
     const ask = () => {
       if (!dialog.open || page !== "drop" || store.getState().chamber !== "tables") return;
       try {
-        if (store.getState().userTables.status === "error" && file) submit();
+        if (local.status === "error" && file) submit(local.npz?.index,local.npz?.axis);
         else store.queryThreshold(threshold.trim());
       }
       catch { field.setCustomValidity("Enter a decimal value, such as 2.08."); field.reportValidity(); }
@@ -282,15 +318,18 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     body.append(question);
     if (tables) {
       if (local.status === "error") body.append(label("p",local.message,"file-error"));
+      else if (local.status === "choose") body.append(label("p","Select the X axis of this square matrix to start the check."));
       else if (local.status === "reading") body.append(label("p","Reading the table…"));
       else {
         if (local.status === "loaded") body.append(label("h3",local.name));
         if (v?.status === "done" && v.engines?.consensus !== "mismatch") {
-          for (const line of thresholdSummary(v.result.values)) body.append(label("p",line,"tail-result"));
+          for (const line of thresholdSummary(v.result.values,seriesNames(input))) body.append(label("p",line,"tail-result"));
         }
         const result = engineCard(v,store.metadata());
         if (isGalton(input)) result.dataset.tone = "expected";
         body.append(result);
+        const note = exampleNote(input);
+        if (note) body.append(label("p",note,"drawer-subtitle"));
         exportActions(body,store,input);
       }
     }
@@ -298,7 +337,7 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     sample.append(label("summary","Table format"),
       label("p","Use up to 5,000 increasing X values and two nonnegative weight columns with positive totals. Use commas, tabs or semicolons. Start comments with #."),
       label("pre",template),
-      label("p","NPZ accepts binary64 arrays. Include an increasing grid named x, a weight vector and a joint matrix. For square matrices, columns correspond to X. Without a grid, X is the zero-based index."),
+      label("p","NPZ accepts 32-bit and 64-bit integers and floats. Include an increasing grid named x and two weight vectors, or one vector and a matrix. For a square matrix, select the X axis unless the array name specifies it. A single vector with a matrix uses zero-based indices."),
       label("pre",'{"unit":"cm","x":[1,2,3],"a":[3,0,1],"b":[0,1,3]}'));
     const other = label("section","","drawer-section");
     other.id = "proof-drop";
@@ -357,11 +396,17 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     };
     strip.append(tab);
   }
+  control("open-sweep").onclick = () => {
+    actions.click();
+    choose("sweep");
+    dialog.showModal();
+    control("tab-sweep").focus({preventScroll:true});
+  };
   control("open-proof").onclick = () => {
     actions.click();
     const input = frame();
     selected = activeSlot(input);
-    choose(input.app.userTables.status === "error" && input.app.chamber === "tables" ? "drop" : "proof");
+    choose(["error","choose"].includes(input.app.userTables.status) && input.app.chamber === "tables" ? "drop" : "proof");
     dialog.showModal();
     control("tab-"+page).focus({preventScroll:true});
   };

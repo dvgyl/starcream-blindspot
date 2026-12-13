@@ -2,7 +2,7 @@ import { auditStatus } from "../app/observations.ts";
 import { COSMO_CATALOGS, PULSAR_STAGES } from "../app/state.ts";
 import type { AppStore } from "../app/state.ts";
 import type { FrameInput, Instrument } from "../app/instrument.ts";
-import { el, label } from "./presentation.ts";
+import { el, label, massText } from "./presentation.ts";
 
 export interface PanelActions {
   set(change: Partial<Instrument>): void;
@@ -34,7 +34,8 @@ function options(name: string, labels: string[], selected: number, select: (inde
   box.setAttribute("aria-label", name);
   box.style.setProperty("--index", String(selected));
   labels.forEach((title, index) => {
-    const button = label("button", title);
+    const button = label("button", "");
+    massText(button,title);
     button.setAttribute("aria-pressed", String(index === selected));
     button.addEventListener("click", () => select(index));
     box.append(button);

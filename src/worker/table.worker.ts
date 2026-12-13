@@ -1,4 +1,4 @@
-import { MAX_ARCHIVE_BYTES, npzPayload } from "../adapters/npz.ts";
+import { MAX_ARCHIVE_BYTES, readNpz } from "../adapters/npz.ts";
 import { MAX_USER_TABLE_BYTES } from "../adapters/user-tables.ts";
 import { prepareCsv, preparePayload, prepareTable } from "../app/table-file.ts";
 import type { FileOptions, PreparedTable, TableInfo } from "../app/table-file.ts";
@@ -17,7 +17,7 @@ async function read(file: File, info: TableInfo, archive = false) {
   return bytes;
 }
 
-scope.onmessage = async ({ data: { file, columns, matrix, thresholds } }) => {
+scope.onmessage = async ({ data: { file, columns, matrix, thresholds, matrixMode, pair = 0, axis } }) => {
   const name = file.name;
   const info: TableInfo = {};
   try {
@@ -25,12 +25,22 @@ scope.onmessage = async ({ data: { file, columns, matrix, thresholds } }) => {
     const bytes = await read(file,info,archive);
     const json = /\.json$/i.test(name) || file.type === "application/json";
     if (matrix && (archive || json)) throw new Error("Use a two-column text file with a joint matrix.");
-    const prepared = archive ? preparePayload(name,await npzPayload(bytes,thresholds))
-      : json ? prepareTable(name,bytes,"json",thresholds)
+    if (archive) {
+      const {pairs,payload} = await readNpz(bytes);
+      if (!pairs[pair]) throw new Error("Choose a pair.");
+      info.npz = {file,pairs,index:pair,...(axis && {axis})};
+      if (pairs[pair]?.axis === "choose" && !axis) {
+        scope.postMessage({status:"choose",name,...info});
+      } else {
+        scope.postMessage({...preparePayload(name,payload(pair,axis,thresholds)),...info});
+      }
+      return;
+    }
+    const prepared = json ? prepareTable(name,bytes,"json",thresholds)
       : prepareCsv(name,bytes,{
           ...(columns && {columns}), ...(thresholds && {thresholds}),
           ...(matrix && {matrix:decodeUtf8Strict(await read(matrix,info),MAX_USER_TABLE_BYTES)}),
-        },info);
+        },info,matrixMode);
     scope.postMessage({ ...prepared,...info });
   } catch (error) {
     scope.postMessage({ status: "error", name, message: error instanceof Error ? error.message : "Cannot read this file.", ...info });

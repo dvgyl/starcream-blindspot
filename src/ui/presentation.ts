@@ -1,5 +1,5 @@
-import type { AppStore, ChamberId, SlotName } from "../app/state.ts";
-import { tamperSlot } from "../app/state.ts";
+import type { AppState, AppStore, ChamberId, SlotName } from "../app/state.ts";
+import { tamperSlot, tamperTarget } from "../app/state.ts";
 import type { FrameInput } from "../app/instrument.ts";
 import { readout } from "../app/readout.ts";
 import type { VerdictState } from "../worker/client.ts";
@@ -21,6 +21,15 @@ export function activeSlot(input: FrameInput): SlotName {
 
 export function text(node: HTMLElement, content: string): void {
   if (node.textContent !== content) node.textContent = content;
+}
+
+export function massText(node: HTMLElement, content: string) {
+  if (node.textContent === content) return;
+  const [before,after] = content.split("M☉");
+  if (after === undefined) return text(node,content);
+  const unit = label("span","M","solar");
+  unit.append(label("sub","☉"));
+  node.replaceChildren(before!,unit,after);
 }
 
 export function label(tag: string, content: string, className = ""): HTMLElement {
@@ -65,7 +74,8 @@ export function showEvidence(store: AppStore, input: FrameInput) {
   const v = app.verdicts[slot];
   const h = store.honesty();
   const invalid = app.chamber === "tables" && app.userTables.status === "error";
-  text(el("verdict"), store.verdictLabel(slot) ?? (invalid ? "⚠ Cannot read the table" : "Checking…"));
+  const choosing = app.chamber === "tables" && app.userTables.status === "choose";
+  text(el("verdict"), choosing ? "Choose the matrix axis" : store.verdictLabel(slot) ?? (invalid ? "⚠ Cannot read the table" : "Checking…"));
   text(el("headline"), v?.status === "done" ? v.result.headline.replace(/^Check failed · /, "") : v?.status === "failed" ? v.reason : "");
   el("evidence").dataset.outcome = v?.status === "done" ? v.result.verdict : v?.status ?? "idle";
   el("evidence").dataset.tone = readout(input).expected ? "expected" : "";
@@ -94,6 +104,11 @@ function digits(value: string): HTMLElement {
   return row;
 }
 
+export function witnessAction(app: AppState) {
+  if (app.tampered) return "Restore witness";
+  return "Tamper witness "+(tamperTarget(app)?.delta === "-1" ? "−1" : "+1");
+}
+
 export function showWheel(input: FrameInput) {
   const { app } = input;
   const slot = tamperSlot(app);
@@ -102,14 +117,16 @@ export function showWheel(input: FrameInput) {
   const button = control("proof-action");
   const loupe = el("loupe");
   const broken = v?.status === "done" && v.result.verdict === "check-failed" && v.engines?.consensus !== "mismatch" && app.tampered;
-  button.title = app.tampered ? "Restore proof digit" : "Tamper 1 digit";
-  button.setAttribute("aria-label",button.title);
+  button.title = witnessAction(app);
+  button.setAttribute("aria-label",reading ? "Witness "+reading+". "+button.title : button.title);
   button.setAttribute("aria-pressed", String(app.tampered));
-  text(button.querySelector(".proof-label span")!, app.tampered ? "Restore proof digit" : "Tamper 1 digit");
+  text(button.querySelector(".proof-label span")!,button.title);
   el("wheel").classList.toggle("failed", broken);
-  el("wheel-value").replaceChildren(reading ? digits(reading) : label("span", "Checking…"));
+  el("wheel-value").replaceChildren("Witness ",reading ? digits(reading) : label("span", "Checking…"));
   loupe.hidden = !broken;
-  if (!broken || !v.document) return;
+  const target = tamperTarget(app);
+  if (!broken || !v.document || !reading || !target) return;
+  const original = BigInt(reading) - BigInt(target.delta);
   const { values, kind } = v.result;
   const [claim, recomputed] = kind === "pulsar-cut" ? [values.claimed_lower!, values.unmatched_lower!]
     : kind === "cosmo-nuisance" ? [values.claimed_gap_lower_1e6!, values.gap_lower_1e6!]
@@ -121,6 +138,7 @@ export function showWheel(input: FrameInput) {
   };
   loupe.replaceChildren(
     label("strong", kind === "qcd-bracket" ? "Count off by 1 unit" : "Short by 1 unit"),
+    label("p","Witness "+original+" → "+reading,"witness-change"),
     row("Claimed", claim), row("Recomputed", recomputed),
     label("small", v.engines?.consensus === "matched" ? "✓ TS BigInt  ·  ✓ Rust WASM" : "✓ TS BigInt only"),
   );

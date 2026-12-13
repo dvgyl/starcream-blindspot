@@ -1,3 +1,4 @@
+import type { MatrixAxis, NpzPair } from "../adapters/npz.ts";
 import { MAX_USER_TABLE_BYTES, numericColumns, parseCsv, userTablesPayload } from "../adapters/user-tables.ts";
 import type { UserTablesOptions } from "../adapters/user-tables.ts";
 import { readTransport } from "../checks/transport.ts";
@@ -12,11 +13,15 @@ import type { TablesView } from "./views.ts";
 export interface FileOptions {
   file: File;
   matrix?: File;
+  matrixMode?: boolean;
+  pair?: number;
+  axis?: MatrixAxis;
   columns?: number[];
   thresholds?: string[];
 }
 
 export interface TableInfo {
+  npz?: { file: File; pairs: NpzPair[]; index: number; axis?: MatrixAxis };
   columns?: ReturnType<typeof numericColumns>;
   digests?: string[];
   matrixFirst?: boolean;
@@ -25,13 +30,14 @@ export interface TableInfo {
 
 export type PreparedTable = TableInfo & (
   | { readonly status: "loaded"; readonly name: string; readonly document: Uint8Array; readonly view: TablesView }
+  | { readonly status: "choose"; readonly name: string }
   | { readonly status: "error"; readonly name: string; readonly message: string }
 );
 
-export function preparePayload(name: string, payload: CanonicalValue): PreparedTable {
+export function preparePayload(name: string, payload: CanonicalValue) {
   const document = utf8(canonicalJson({ schema: EVIDENCE_SCHEMA, kind: "transport", payload }));
   readTransport(object(object(parseLosslessJson(document),"$").payload,"payload"));
-  return { status: "loaded", name, document, view: userTablesView(document, name) };
+  return { status: "loaded" as const, name, document, view: userTablesView(document, name) };
 }
 
 export function prepareTable(name: string, bytes: Uint8Array, format: "csv" | "json", thresholds?: readonly string[]): PreparedTable {
@@ -42,9 +48,11 @@ export function prepareTable(name: string, bytes: Uint8Array, format: "csv" | "j
   }
 }
 
-export function prepareCsv(name: string, bytes: Uint8Array, options: UserTablesOptions, info: TableInfo) {
+export function prepareCsv(name: string, bytes: Uint8Array, options: UserTablesOptions, info: TableInfo, matrixMode = false) {
   const data = parseCsv(decodeUtf8Strict(bytes,MAX_USER_TABLE_BYTES));
-  if (options.matrix === undefined && (!data.header[0] || data.header.slice(1).every(h => h && Number.isFinite(Number(h))))) {
+  const numericHeader = data.header.slice(1).every(h => h && Number.isFinite(Number(h)));
+  if (options.matrix === undefined && (matrixMode && data.header.length > 2 ||
+      numericHeader && (!data.header[0] || data.header.length >= 4))) {
     info.matrixFirst = true;
     throw new Error("Add the matching 1D table with X and weight columns.");
   }

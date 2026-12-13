@@ -65,7 +65,8 @@ export const TABLE_EXAMPLES: Readonly<Record<TablesExample, { readonly recipe: R
 };
 
 export type UserTables = TableInfo & (
-  | { readonly status: "example" }
+  | { readonly status: "example"; readonly document?: Uint8Array; readonly threshold?: string }
+  | { readonly status: "choose"; readonly name: string }
   | { readonly status: "reading"; readonly name: string }
   | { readonly status: "loaded"; readonly name: string; readonly document: Uint8Array }
   | { readonly status: "error"; readonly name: string; readonly message: string });
@@ -131,7 +132,7 @@ export function slotRecipes(s: AppState): Partial<Record<SlotName, RecipeName>> 
     case "qcd":
       return { primary: "event-qcd-brackets" };
     case "tables":
-      return s.userTables.status === "example" ? { primary: TABLE_EXAMPLES[s.tablesExample].recipe } : {};
+      return s.userTables.status === "example" && !s.userTables.document ? { primary: TABLE_EXAMPLES[s.tablesExample].recipe } : {};
   }
 }
 
@@ -178,7 +179,7 @@ export function slotRequests(s: AppState): Partial<Record<SlotName, SlotRequest 
     const tamper = target !== undefined && target.slot === slot ? { path: target.path, delta: target.delta } : undefined;
     out[slot] = complete ? { source: { type: "recipe", recipe, files }, tamper } : undefined;
   }
-  if (s.chamber === "tables" && s.userTables.status === "loaded") {
+  if (s.chamber === "tables" && (s.userTables.status === "loaded" || s.userTables.status === "example") && s.userTables.document) {
     out.primary = { source: { type: "document", bytes: s.userTables.document }, tamper: undefined };
   }
   return out;
@@ -357,13 +358,16 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
     },
     queryThreshold(threshold) {
       const local = state.userTables;
-      const source = local.status === "loaded" ? new TextDecoder().decode(local.document) : store.exportProof();
+      if (local.status !== "example" && local.status !== "loaded") return;
+      const source = local.document ? new TextDecoder().decode(local.document) : store.exportProof();
       if (!source || state.chamber !== "tables" || state.imported) return;
       // All three columns in the generated transport payload are exact strings.
       const { payload } = JSON.parse(source);
       const name = local.status === "example" ? TABLE_EXAMPLES[state.tablesExample].label : local.name;
       const updated = preparePayload(name, { ...payload, thresholds: threshold ? [threshold] : [], scope: "weights as given" });
-      accept({ ...local, ...updated });
+      if (local.status === "example") {
+        refresh({ ...state, userTables: { status:"example", document:updated.document, threshold } });
+      } else accept({ ...local, ...updated });
     },
     readUserFile(options) {
       const { file } = options;

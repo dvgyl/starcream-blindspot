@@ -60,6 +60,7 @@ export function readout(input: FrameInput): Readout {
   const tables = app.chamber === "tables";
   const local = app.userTables;
   const galton = isGalton(input);
+  if (local.status === "choose" && tables) return plain(local.name, "Choose axis", "Select the matrix axis in Your tables.");
   if (local.status === "error" && tables) return plain("Your tables", "Check file", "Choose CSV, TSV, JSON or NPZ.");
   const pulsar = !tables || (local.status === "example" && !galton);
   const context = local.status !== "example" && tables ? local.name : galton ? "Galton · 1886" : "PSR J0740+6620 · Zenodo 4773599 (1,637 unique downloads)";

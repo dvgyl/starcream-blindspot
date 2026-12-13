@@ -21,7 +21,8 @@ export const HONESTY: Readonly<Record<ChamberId, ChamberHonesty>> = Object.freez
     title: "PSR J0740+6620 mass tables",
     scope: "Live exact transport on the released tables, checked in your browser",
     required: [
-      "A two-step regridding rule explains the mismatch: it averages Jacobian-weighted heights in each M1 bin, then omits the highest occupied M1 bin in each M2 row.",
+      "PSRpy derives pdf_M1 from pdf2D_M1COSI. The 0% mismatch follows by construction. It provides no independent confirmation.",
+      "The replay averages Jacobian-weighted heights in each M1 bin. It then omits the highest occupied bin in each M2 row. This omission explains most of the 4.16% mismatch.",
       "The archives identify a numerical mechanism to below 8e-14 in total variation. They do not identify the production code or its intent.",
       "The tables give no evidence against the published pulsar mass.",
       "Weights are posterior weights. The mismatch gives no probability that a published value is wrong.",

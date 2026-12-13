@@ -3,7 +3,7 @@ import { readout } from "../app/readout.ts";
 import { PULSAR_STAGES } from "../app/state.ts";
 import type { ChamberId } from "../app/state.ts";
 import type { PanelActions } from "./controls.ts";
-import { control, el, label, text, titles } from "./presentation.ts";
+import { control, el, label, massText, text, titles, witnessAction } from "./presentation.ts";
 
 const names = { pulsar:"Pulsar",tables:"Your tables",cosmology:"Dark energy",qcd:"Dense matter" };
 const rooms = Object.keys(names) as ChamberId[];
@@ -76,6 +76,7 @@ export function headline(input: FrameInput) {
   const r = readout(input);
   text(el("kicker"),r.context);
   const pulsar = app.chamber === "pulsar";
+  control("open-sweep").hidden = !pulsar;
   text(el("source-line"),pulsar ? r.context : "");
   text(el("excess"),pulsar && !i.common && app.pulsarStage === "official" && r.legend ? "Excess across 2.07–2.43 M☉ · bins 233–457" : "");
   const audit = app.verdicts[app.tampered ? "fixture" : slot];
@@ -98,7 +99,7 @@ export function headline(input: FrameInput) {
   title.setAttribute("aria-label",titles[app.chamber]+". "+r.value+" "+r.description);
   text(el("discovery"),r.description);
   el("indicator-note").hidden = !r.note;
-  text(el("indicator-note"),r.note);
+  massText(el("indicator-note"),r.note);
   const legend = el("legend");
   legend.hidden = !r.legend;
   if (r.legend) r.legend.forEach((name,k) => text(legend.children[k]!.querySelector("span")!,name));
@@ -123,7 +124,7 @@ export function headline(input: FrameInput) {
     name = n ? "1.4 M☉" : "2.08 M☉";
   }
   const dock = control("stage-control");
-  text(dock.querySelector("span")!,name);
+  massText(dock.querySelector("span")!,name);
   const dots = dock.querySelector("i")!;
   if (dots.childElementCount !== count) dots.replaceChildren(...Array.from({length:count},()=>label("b","")));
   [...dots.children].forEach((dot,j) => dot.classList.toggle("selected",j===n));
@@ -132,7 +133,7 @@ export function headline(input: FrameInput) {
   control("upload-shortcut").hidden = !tables;
   const edit = control("edit-shortcut");
   edit.hidden = tables;
-  edit.title = app.tampered ? "Restore proof digit" : "Tamper 1 digit";
+  edit.title = witnessAction(app);
   edit.setAttribute("aria-label",edit.title);
   edit.setAttribute("aria-pressed",String(app.tampered));
   control("inspect-shortcut").setAttribute("aria-pressed",String(i.inspecting));

@@ -74,6 +74,23 @@ describe("app store", () => {
     expect(store.exportProof()).toContain('"schema":"StarcreamEvidence/v1"');
   });
 
+  it.each(["galton","pulsar"] as const)("keeps the %s example after a threshold change", async tablesExample => {
+    const {store,settle} = setup({chamber:"tables",tablesExample});
+    store.loadFiles(files);
+    await settle();
+    const view = store.view();
+    const fraction = done(store).values.unmatched_fraction;
+    for (const threshold of ["2","2.1",""]) {
+      store.queryThreshold(threshold);
+      await settle();
+      expect(store.getState()).toMatchObject({tablesExample,userTables:{status:"example",threshold}});
+      expect(store.view()).toBe(view);
+      expect(done(store).values.unmatched_fraction).toBe(fraction);
+      expect(JSON.parse(store.exportProof()!).payload.thresholds).toEqual(threshold ? [threshold] : []);
+    }
+    store.dispose();
+  });
+
   it("chamber 1 walks the two-step repair: 4.162% -> 0.721% -> 0", async () => {
     const { store, settle } = setup();
     store.loadFiles(files);
