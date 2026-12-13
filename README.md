@@ -1,5 +1,7 @@
 # Starcream
 
+**Live observatory:** <https://starcream-blindspot.dvgyl.workers.dev>
+
 Two tables in a public pulsar archive describe the same mass. Even if each value moves anywhere inside its grid cell, at least **4.1623859519%** of the weight cannot match. Starcream shows where the mismatch starts, how two changes remove it, and how to check the result.
 
 The Blind Spot 2026 theme was *After the headlines.* In a [2016 Nature survey](REFERENCES.md), more than 70% of respondents reported a failed attempt to reproduce another scientist’s experiments. Starcream addresses one part of that problem. A reader can download the numbers behind a claim and repeat the arithmetic in a browser.
