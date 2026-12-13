@@ -177,11 +177,11 @@ function pulsarReplay() {
   const source = (commit: string, lines: string) =>
     "https://github.com/emmanuelfonseca/PSRpy/blob/"+commit+"/"+file+"#L"+lines;
   return [
-    "PSRpy assigns SDpdfs['pdf_M1'] = pdf_M1_m1cosi. The author describes M1 as “less smeared out in this space”. The 0% mismatch between pdf_M1 and pdf2D_M1COSI follows by construction. It provides no independent confirmation.",
+    "PSRpy assigns SDpdfs['pdf_M1'] = pdf_M1_m1cosi (line 1080 at commit f75f22fd71bb; line 1109 at 346496dc81fd). A comment at lines 883–884 (911–912 in 2025) describes M1 as “less smeared out in this space”. The 0% mismatch between pdf_M1 and pdf2D_M1COSI follows by construction. It provides no independent confirmation.",
     "The archive also contains pdf2D_M2M1. The README gives no warning about the difference. It tells users to run read_data.py, which is missing from all 17 files in Zenodo 4773599.",
     "The 25 March 2021 code predates the 19 May release. Line 881 averages densities with np.mean. Line 914 computes n_steps but never uses it. The half-open np.arange on line 915 omits the highest occupied M1 bin in each M2 row. Line 922 scales the peak with * 0.5.",
     "In the replay, this off-by-one defect omits 10.3–18.3% of pre-normalization grid weight (not probability lost directly, because each model is renormalized). Restoring the omitted bins reduces the mismatch from 4.16% to 0.72%, and conserving weight brings it to 0%.",
-    "The replay reproduces the released GLS pdf2D_M2M1 tables within 5.7 × 10⁻¹⁷ in total variation. All 6 per-model files contain the script's metadata keys (PSR, massfunc, bestfit_*) in the exact order written by compute_Shapiro_pdfs.py (lines 1079–1133) and peak at exact 0.5; only the two ModelAveraged files omit them because they were produced by Bayesian model averaging.",
+    "The replay reproduces the released GLS pdf2D_M2M1 tables within 5.7 × 10⁻¹⁷ in total variation. All 6 per-model files share the script's 23 metadata and PDF keys (PSR, massfunc, bestfit_*) and exact 0.5 peak (line 922); the 3 finalized GLS per-model files match lines 1079–1133 in exact insertion order (the 3 earlier noGLS files hold the same 23 keys in non-sequential dict order). Only the two ModelAveraged files omit per-model metadata because they were produced by Bayesian model averaging.",
     link("PSRpy · compute_Shapiro_pdfs.py · f75f22fd71bb · lines 881–922",source("f75f22fd71bb","881-L922")),
     link("25 March 2021 · pdf_M1 assignment · line 1080",source("f75f22fd71bb","1080")),
     link("6 June 2025 · 346496dc81fd · same pdf2D_M2M1 code · lines 895–960",source("346496dc81fd","895-L960")),
@@ -372,7 +372,7 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
   const matrix = section("Archive consistency matrix (96 pairs)",
     "We checked 12 pairs in each of the 8 files in Zenodo 4773599. In 67 of 96 pairs, exactly 0% of the weight failed to match. Only pdf2D_M2M1 has a gap of 3.0–5.6%.",
     matrixTable(),
-    "*DMXhybrid pdf_COSI vs pdf2D_DISTCOSI has 2.1 × 10⁻⁸% residue. The 4 exploratory noGLS archives show the same pattern: 3.01–4.33% on M1 and 3.20–4.64% on M2. Colour tiers (0%, <1%, ≥1%) are display groupings, not scientific limits.");
+    "*DMXhybrid pdf_COSI vs pdf2D_DISTCOSI has 2.1 × 10⁻⁸% residue. The 4 exploratory noGLS archives show 3.01–4.33% on M1, 3.20–4.64% on M2, 0.014–0.016% on M1/DIST, and small 6.2 × 10⁻⁸%–1.8 × 10⁻⁵% residues on COSI/DISTCOSI (8/9 exact 0% among the other pairs). Table cells round to 2–3 significant digits while stage bounds floor downward (3.62% vs 3.63% for DMX3.0). Colour tiers (0%, <1%, ≥1%) are display groupings, not scientific limits.");
   const cause = section("PSRpy replay and risk of reuse",
     ...pulsarReplay(),
     "The README says that collaborators received the GLS grids for radius analysis. Riley (2021) and Salmi (2024) used moments consistent with pdf2D_M1COSI. Miller (2021) and Dittmann (2024) used independent Gaussian priors. We found no evidence that these studies used pdf2D_M2M1.",
@@ -382,7 +382,7 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
     reading("Zenodo 4773599 · PSR J0740+6620","3.0–5.6% (material)"),
     reading("Zenodo 12702685 · SK+T2K (120 pairs)","≤ 0.0161% (small residue)"),
     reading("Zenodo 23129899 · Zhao, Junjie (2026)","≤ 5.1 × 10⁻¹³ (pass)"),
-    "Two independent exact solvers confirmed the SK+T2K residue. Its cause is unknown. Three comparable archives cannot establish how often this problem occurs across science.",
+    "Two independent exact solvers confirmed the SK+T2K residue offline (cause unknown). Both follow-up records (ROOT histograms and two-grid CSVs) were checked offline outside the browser's single-grid UI; all 19 follow-up IDs are listed in docs/SCREEN_40.md. Three comparable archives cannot establish how often this problem occurs across science.",
     link("SK+T2K joint oscillation release · Zenodo 12702685","https://zenodo.org/records/12702685"),
     link("Zhao, Junjie (2026) · Conformal scalar-tensor dark-sector release with Planck 2018 w–wa CSVs · Zenodo 23129899 · CC BY 4.0","https://zenodo.org/records/23129899"));
   const lead = section("The companion mass",

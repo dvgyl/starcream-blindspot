@@ -24,6 +24,9 @@ describe("CLI", () => {
       expect(md.code).toBe(0);
       expect(md.stdout).toContain("bad | rows | excluded | 100.0000000000%");
       expect(md.stdout).toContain("good | rows | fits | 0%");
+      expect(cli("--audit-npz",path,"--fail-on-excluded").code).toBe(1);
+      expect(cli("--audit-npz",path,"--fail-above","50").code).toBe(1);
+      expect(cli("--audit-npz",path,"--fail-above","100").code).toBe(0);
       expect(cli("--audit-npz",path,"--markdown").stdout).toBe(md.stdout);
       const result = cli("--audit-npz",path,"--json");
       expect(JSON.parse(result.stdout)).toMatchObject({sha256:sha256Hex(bytes),pairs:[

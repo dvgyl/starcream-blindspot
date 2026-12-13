@@ -4,7 +4,7 @@
  *   node src/cli/verify.ts [options] <evidence.json>
  *   node src/cli/verify.ts [options] --recipe <name> --dir <folder with pinned files>
  *
- *   node src/cli/verify.ts --audit-npz <file.npz> [--json | --markdown]
+ *   node src/cli/verify.ts --audit-npz <file.npz> [--json | --markdown] [--fail-on-excluded | --fail-above PERCENT]
  *
  * Options:
  *   --assume key=value   kind-specific assumption (repeatable), for example d=1/10 or t=1/2
@@ -28,7 +28,7 @@ import { runRequest } from "../worker/protocol.ts";
 import type { TamperRequest, VerifySource } from "../worker/protocol.ts";
 
 function usage(message: string): never {
-  process.stderr.write(`${message}\nusage: node src/cli/verify.ts [--assume k=v] [--places N] [--tamper path] [--delta N] [--parity] [--export FILE] (<file.json> | --recipe NAME --dir DIR)\n       node src/cli/verify.ts --audit-npz FILE [--markdown | --json]\n`);
+  process.stderr.write(`${message}\nusage: node src/cli/verify.ts [--assume k=v] [--places N] [--tamper path] [--delta N] [--parity] [--export FILE] (<file.json> | --recipe NAME --dir DIR)\n       node src/cli/verify.ts --audit-npz FILE [--markdown | --json] [--fail-on-excluded | --fail-above PERCENT]\n`);
   process.exit(2);
 }
 
@@ -112,12 +112,30 @@ export function main(argv: readonly string[]): number {
 
 const args = process.argv.slice(2);
 if (args.includes("--audit-npz")) {
-  const options = args.filter(arg => arg !== "--markdown" && arg !== "--json");
-  if (options.length !== 2 || options[0] !== "--audit-npz" || options[1]!.startsWith("--") || args.length > 3) {
-    usage("give one NPZ file and at most one output format");
+  let file: string | undefined;
+  let json = false;
+  let markdown = false;
+  let failOnExcluded = false;
+  let failAbovePercent: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--audit-npz") {
+      if (file !== undefined) usage("give one NPZ file");
+      file = args[++i];
+      if (!file || file.startsWith("--")) usage("give one NPZ file after --audit-npz");
+    } else if (arg === "--json") json = true;
+    else if (arg === "--markdown") markdown = true;
+    else if (arg === "--fail-on-excluded") failOnExcluded = true;
+    else if (arg === "--fail-above") {
+      failAbovePercent = args[++i];
+      if (!failAbovePercent || failAbovePercent.startsWith("--")) usage("--fail-above needs a percentage");
+    } else usage(`unknown option ${arg}`);
   }
+  if (!file || (json && markdown)) usage("give one NPZ file and at most one output format");
   try {
-    process.stdout.write(await auditNpz(options[1]!,args.includes("--json"))+"\n");
+    const out = await auditNpz(file, { json, failOnExcluded, failAbovePercent });
+    process.stdout.write(out.text + "\n");
+    if (out.failedGate) process.exitCode = 1;
   } catch (error) {
     process.stderr.write((error instanceof Error ? error.message : String(error))+"\n");
     process.exitCode = 1;

@@ -72,13 +72,15 @@ describe("result readout", () => {
     expect(GALTON_EXPECTED).toBe("This difference is expected. Averages of two parents vary less than individual heights.");
   });
 
-  it("keeps neutral mathematical wording for a local file", async () => {
+  it("keeps neutral mathematical wording for a local file and never rounds tiny mismatches to 0.00%", async () => {
     const f = await frame({}, {}, "x,Blue,Gold\n1,3,0\n2,0,1\n3,1,3\n");
     expect(f.app.userTables.status).toBe("loaded");
     expect(readout(f)).toEqual({
       context: "three-rows.csv", value: "50.00%", description: "Share that cannot match",
       note: "", legend: ["Blue", "Gold"], expected: false,
     });
+    const tiny = await frame({}, {}, "x,Blue,Gold\n1,99999,100000\n2,0,0\n3,1,0\n");
+    expect(readout(tiny)).toMatchObject({ value: "<0.01%", description: "Share that cannot match" });
   });
 
   it("labels the dark energy number as a difference in model fit", async () => {

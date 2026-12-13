@@ -23,7 +23,7 @@ export const HONESTY: Readonly<Record<ChamberId, ChamberHonesty>> = Object.freez
     required: [
       "PSRpy derives pdf_M1 from pdf2D_M1COSI. The 0% mismatch follows by construction. It provides no independent confirmation.",
       "The replay averages Jacobian-weighted heights in each M1 bin. It then omits the highest occupied bin in each M2 row. This omission explains most of the 4.16% mismatch.",
-      "The replay reproduces the released GLS planes within 5.7e-17 in total variation; per-model archives match PSRpy's key order and 0.5 peak, while the two model-averaged files omit per-model metadata.",
+      "The replay reproduces the released GLS planes within 5.7e-17 in total variation; all 6 per-model archives share PSRpy's 23 keys and 0.5 peak (the 3 GLS files in exact insertion order), while the two model-averaged files omit per-model metadata.",
       "The tables give no evidence against the published pulsar mass.",
       "Weights are posterior weights. The mismatch gives no probability that a published value is wrong.",
     ],
