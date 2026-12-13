@@ -41,8 +41,8 @@ describe("result readout", () => {
   it("names the released pulsar tables and the minimum unmatched weight", async () => {
     const f = await frame({ chamber: "pulsar" });
     expect(readout(f)).toEqual({
-      context: "PSR J0740+6620", value: "4.16%", description: "Minimum unmatched weight",
-      note: "Two tables describe the same mass.", legend: ["1D mass table", "From 2D table"], expected: false,
+      context: "PSR J0740+6620 · Zenodo 4773599 (1,637 unique downloads)", value: "4.16%", description: "Share that cannot match",
+      note: "Above 2.08 M☉: 1D 49.73–50.66% vs 2D 54.57–55.71% (gap ≥ 3.91 pp)", legend: ["1D mass table", "From 2D table"], expected: false,
     });
     expect(seriesNames(f)).toEqual(["1D mass table", "From 2D table"]);
   });
@@ -76,7 +76,7 @@ describe("result readout", () => {
     const f = await frame({}, {}, "x,Blue,Gold\n1,3,0\n2,0,1\n3,1,3\n");
     expect(f.app.userTables.status).toBe("loaded");
     expect(readout(f)).toEqual({
-      context: "three-rows.csv", value: "50.00%", description: "Minimum unmatched weight",
+      context: "three-rows.csv", value: "50.00%", description: "Share that cannot match",
       note: "", legend: ["Blue", "Gold"], expected: false,
     });
   });

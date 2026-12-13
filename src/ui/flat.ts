@@ -94,7 +94,7 @@ function tables(input: FrameInput, view: PulsarView | TablesView) {
     const [lo,hi] = (i.common ? view.commonCut : view.hallCut).sourceNodes;
     plot.add("rect",{x:at(lo),y:72,width:at(hi)-at(lo),height:218,fill:gold,opacity:.075});
     plot.add("path",{d:"M"+at(lo)+" 290V64H"+at(hi)+"V290",fill:"none",stroke:gold,"stroke-dasharray":"4 4"});
-    plot.text(at(hi)-6,101,"Hall cut "+lo+"–"+hi,gold,"end",14);
+    plot.text(at(hi)-6,101,lo === 233 ? "Excess across 2.07–2.43 M☉" : "Excess in bins "+lo+"–"+hi,gold,"end",14);
   }
   if (i.common && pulsar) {
     view.models.forEach((m,j) => {

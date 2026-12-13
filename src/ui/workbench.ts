@@ -5,13 +5,14 @@ import type { AppStore, SlotName } from "../app/state.ts";
 import { MAX_DOCUMENT_BYTES } from "../evidence/document.ts";
 import { browserWorkerFactory, VerifyClient } from "../worker/client.ts";
 import type { PanelActions } from "./controls.ts";
-import { action, engineCard, proofPage, reading, sweepPage } from "./proof.ts";
+import { isGalton } from "../app/readout.ts";
+import { exportActions, thresholdSummary, action, engineCard, proofPage, reading, sweepPage } from "./proof.ts";
 import { activeSlot, control, el, label } from "./presentation.ts";
 
 type Tab = "proof" | "trace" | "sweep" | "drop";
-const tabs = [["proof","Result"],["trace","Trace"],["sweep","Sweep"],["drop","Verify"]] as const;
+const tabs = [["proof","Result"],["trace","Trace"],["sweep","Sweep"],["drop","Your tables"]] as const;
 
-function chooser(id: string, name: string, run: (file: File) => void, accept = ".csv,.json") {
+function chooser(id: string, name: string, run: (file: File) => void, accept = ".csv,.tsv,.json,.npz") {
   const file = document.createElement("input");
   file.id = id;
   file.type = "file";
@@ -95,37 +96,209 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     }
   }
 
+  const template = "x,Table A,Table B\n1,3,0\n2,0,1\n3,1,3\n";
+  let file: File | undefined;
+  let matrix: File | undefined;
+  let columns: number[] | undefined;
+  let matrixMode = false;
+  let paste = false;
+  let draft = "", joint = "", threshold = "";
+  let timer = 0;
+  let lastImport: ReturnType<AppStore["getState"]>["userTables"] | undefined;
+  const csv = (text: string, name = "Pasted.csv") => new File([text],name,{ type:"text/csv" });
+
+  function submit() {
+    if (!file) return;
+    window.clearTimeout(timer);
+    store.readUserFile({file, ...(matrixMode && matrix && {matrix}), ...(columns && {columns}),
+      ...(threshold.trim() && {thresholds:[threshold.trim()]})});
+  }
+
+  function openTables() {
+    choose("drop");
+    if (!dialog.open) dialog.showModal();
+    control("tab-drop").focus({preventScroll:true});
+  }
+
+  function read(next: File) {
+    if (matrixMode && file && !matrix && !/\.(json|npz)$/i.test(next.name)) matrix = next;
+    else {
+      file = next;
+      columns = undefined;
+      if (!matrixMode || matrix && file && lastImport?.status === "loaded" || /\.(json|npz)$/i.test(next.name)) {
+        matrixMode = false;
+        matrix = undefined;
+      }
+    }
+    draft = joint = "";
+    paste = false;
+    submit();
+    openTables();
+  }
+
   function dropPage(input: FrameInput) {
+    const { userTables: local, verdicts } = input.app;
+    const tables = input.app.chamber === "tables";
+    const v = tables ? verdicts.primary : undefined;
+    const changed = tables && lastImport !== local;
+    if (tables) lastImport = local;
+    if (changed && local.matrixFirst && file) {
+      matrix = file;
+      file = undefined;
+      matrixMode = true;
+    }
+    if (changed && local.needsMatrix) matrixMode = true;
+    if (changed && local.status === "example") {
+      threshold = input.app.tablesExample === "pulsar" ? "2.08" : "";
+      file = matrix = columns = undefined;
+      matrixMode = false;
+    }
+    if (changed && local.status === "loaded" && !threshold && /\.npz$/i.test(local.name)) {
+      threshold = JSON.parse(new TextDecoder().decode(local.document)).payload.thresholds?.[0] ?? "";
+    }
     const box = label("section","","drop-zone");
     box.id = "drop-zone";
-    box.append(label("h3","Drop a CSV or JSON table"),
-      label("p","Up to 5,000 rows and 2 MiB. Your file stays on this device."),
-      chooser("drawer-table","Choose a table",actions.load));
-    const examples = label("div","","slot-options");
-    for (const name of ["galton","pulsar"] as const) {
-      const b = action(name === "galton" ? "Galton 1886" : "PSR J0740+6620", () => {
+    const prompt = matrixMode ? !file ? "Add the 1D table (X, weight)" : "Add the 2D matrix (Y × X)" : "Drop CSV, TSV, JSON or NPZ";
+    box.append(label("h3",prompt),label("p","Stays on this device · Text ≤ 2 MiB · NPZ ≤ 32 MiB"));
+    const tools = label("div","","file-tools");
+    const toggle = action("Paste CSV / TSV",()=>{ paste = !paste; paint(); if (paste) el("paste-table").focus(); },"choose-button");
+    toggle.setAttribute("aria-expanded",String(paste));
+    tools.append(chooser("drawer-table","Choose file",actions.load),toggle);
+    box.append(tools);
+    const mode = document.createElement("input");
+    mode.type = "checkbox";
+    mode.checked = matrixMode;
+    mode.onchange = () => {
+      matrixMode = mode.checked;
+      window.clearTimeout(timer);
+      matrix = undefined;
+      file = undefined;
+      columns = undefined;
+      paste = matrixMode;
+      draft = joint = "";
+      paint();
+    };
+    const switcher = label("label","Marginalize 2D table","matrix-toggle");
+    switcher.prepend(mode);
+    const link = document.createElement("a");
+    link.href = "data:text/csv;charset=utf-8,"+encodeURIComponent(template);
+    link.download = "starcream-template.csv";
+    link.textContent = "Download CSV template";
+    const extras = label("div","","file-tools");
+    extras.append(switcher,link);
+    box.append(extras);
+    if (matrixMode) {
+      box.append(label("p","Use X values across the top and Y values down the left. The check sums each column exactly."));
+      if (file || matrix) box.append(label("p","1D: "+(file?.name ?? "Choose file")+" · 2D: "+(matrix?.name ?? "Choose file")));
+    }
+    if (paste) {
+      const area = (id: string, value: string, placeholder: string, update: (value:string)=>void) => {
+        const field = document.createElement("textarea");
+        field.id = id;
+        field.value = value;
+        field.placeholder = placeholder;
+        field.setAttribute("aria-label",id === "paste-table" ? "Paste table" : "Paste 2D matrix");
+        field.oninput = () => update(field.value);
+        box.append(field);
+      };
+      area("paste-table",draft,matrixMode ? file?.name ?? "x,A\n1,3\n2,1" : template,t => draft=t);
+      if (matrixMode) area("paste-matrix",joint,"Y,1,2\n0,1,1\n1,2,0",t=>joint=t);
+      box.append(action("Check pasted data",()=>{
+        if (matrixMode && joint.trim()) matrix = csv(joint,"Matrix.csv");
+        if (draft.trim()) file = csv(draft);
+        if (!draft.trim() && !(matrixMode && joint.trim())) { el("paste-table").focus(); return; }
+        if (!file) { paint(); return; }
+        columns = undefined;
+        paste = false;
+        if (frame().journey?.step !== 4) actions.leaveJourney();
+        submit();
+      },"choose-button"));
+    }
+    body.append(box);
+    const examples = label("div","","sample-buttons");
+    for (const name of ["pulsar","galton","hand"] as const) {
+      const title = {pulsar:"PSR J0740+6620",galton:"Galton 1886 (expected difference)",hand:"3-row hand check"}[name];
+      const b = action(title, () => {
         actions.click();
-        actions.leaveJourney();
-        actions.set({ inspecting:false, probe: name === "galton" ? 0 : 233/499 });
-        store.useExampleTables(name);
+        if (frame().journey?.step !== 4) actions.leaveJourney();
+        actions.set({ inspecting:false, common:false, probe: name === "pulsar" ? 233/499 : 0 });
+        window.clearTimeout(timer);
+        file = matrix = columns = undefined;
+        matrixMode = paste = false;
+        draft = joint = "";
+        threshold = name === "pulsar" ? "2.08" : name === "hand" ? "2" : "";
+        if (name === "hand") { file = csv(template,"Hand check.csv"); submit(); }
+        else store.useExampleTables(name);
       });
-      b.setAttribute("aria-pressed",String(input.app.chamber === "tables" && input.app.userTables.status === "example" && input.app.tablesExample === name));
+      b.setAttribute("aria-pressed",String(tables && local.status === "example" && input.app.tablesExample === name));
       examples.append(b);
     }
-    body.append(box, examples);
-    if (input.app.chamber === "tables") {
-      const { userTables,verdicts } = input.app;
-      if (userTables.status === "error") body.append(label("p",userTables.message,"file-error"));
-      else if (userTables.status === "reading") body.append(label("p","Reading the table…"));
+    body.append(examples);
+    if (tables && local.columns) {
+      const pickers = label("div","","column-pickers");
+      const choices = local.columns;
+      columns ??= choices.slice(0,3).map(c=>c.index);
+      ["Grid X","Table A","Table B"].forEach((title,i) => {
+        const item = label("label",title);
+        const select = document.createElement("select");
+        select.id = "column-"+i;
+        for (const c of choices) select.append(new Option(c.name,String(c.index)));
+        select.value = String(columns![i]);
+        select.onchange = () => {
+          const next = Number(select.value), other = columns!.indexOf(next);
+          if (other >= 0) columns![other] = columns![i]!;
+          columns![i] = next;
+          submit();
+        };
+        item.append(select);
+        pickers.append(item);
+      });
+      body.append(pickers);
+    }
+    const question = label("label","Threshold question (e.g. X ≥ 2.08)","threshold");
+    const field = document.createElement("input");
+    field.id = "threshold";
+    field.placeholder = "Optional";
+    field.disabled = tables && (local.status === "reading" || v?.status === "checking" && local.status === "example");
+    field.value = threshold;
+    field.inputMode = "decimal";
+    const ask = () => {
+      if (!dialog.open || page !== "drop" || store.getState().chamber !== "tables") return;
+      try {
+        if (store.getState().userTables.status === "error" && file) submit();
+        else store.queryThreshold(threshold.trim());
+      }
+      catch { field.setCustomValidity("Enter a decimal value, such as 2.08."); field.reportValidity(); }
+    };
+    field.oninput = () => {
+      body.querySelectorAll(".tail-result,.export-row").forEach(n => n.remove());
+      threshold = field.value;
+      field.setCustomValidity("");
+      window.clearTimeout(timer);
+      timer = window.setTimeout(ask,350);
+    };
+    field.onkeydown = e => { if (e.key === "Enter") { window.clearTimeout(timer); ask(); } };
+    question.append(field);
+    body.append(question);
+    if (tables) {
+      if (local.status === "error") body.append(label("p",local.message,"file-error"));
+      else if (local.status === "reading") body.append(label("p","Reading the table…"));
       else {
-        if (userTables.status === "loaded") body.append(label("h3",userTables.name));
-        body.append(engineCard(verdicts.primary,store.metadata()),action("Inspect proof",()=>choose("proof"),"save-proof"));
+        if (local.status === "loaded") body.append(label("h3",local.name));
+        if (v?.status === "done" && v.engines?.consensus !== "mismatch") {
+          for (const line of thresholdSummary(v.result.values)) body.append(label("p",line,"tail-result"));
+        }
+        const result = engineCard(v,store.metadata());
+        if (isGalton(input)) result.dataset.tone = "expected";
+        body.append(result);
+        exportActions(body,store,input);
       }
     }
     const sample = document.createElement("details");
     sample.append(label("summary","Table format"),
-      label("p","Use one increasing grid and two nonnegative weight columns. Each column needs a positive total. Use decimal numbers. CSV fields cannot contain quotes."),
-      label("pre","# unit: cm\nx,First,Second\n1,3,0\n2,0,1\n3,1,3"),
+      label("p","Use up to 5,000 increasing X values and two nonnegative weight columns with positive totals. Use commas, tabs or semicolons. Start comments with #."),
+      label("pre",template),
+      label("p","NPZ accepts binary64 arrays. Include an increasing grid named x, a weight vector and a joint matrix. For square matrices, columns correspond to X. Without a grid, X is the zero-based index."),
       label("pre",'{"unit":"cm","x":[1,2,3],"a":[3,0,1],"b":[0,1,3]}'));
     const other = label("section","","drawer-section");
     other.id = "proof-drop";
@@ -192,6 +365,7 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     dialog.showModal();
     control("tab-"+page).focus({preventScroll:true});
   };
+  dialog.onclose = () => window.clearTimeout(timer);
   control("close-proof").onclick = () => dialog.close();
   dialog.addEventListener("click",e => {
     if (e.target === dialog && e.clientX < dialog.getBoundingClientRect().left) dialog.close();
@@ -218,5 +392,5 @@ export function drawer(store: AppStore, frame: () => FrameInput, actions: PanelA
     if (proof) void reimport(file);
     else actions.load(file);
   });
-  return { update(input: FrameInput) { if (dialog.open) paint(input); } };
+  return { read, openTables, update(input: FrameInput) { if (dialog.open) paint(input); } };
 }

@@ -74,7 +74,7 @@ body:has(#workbench[open]) { overflow: hidden; }
 .file-control { margin-top: 14px; }
 .comparison { margin-top: 20px; }
 #proof-content .claim-status { color: var(--gold); }
-[data-drop="stage"] #stage::after { content: "Drop a CSV or JSON table"; position: absolute; z-index: 10; pointer-events: none; inset: 3%; display: grid; place-items: center; background: color-mix(in srgb,var(--paper) 80%,transparent); backdrop-filter: blur(7px); font: 380 clamp(26px,4vw,58px) var(--sans); border: 1px dashed var(--gold); border-radius: 22px; }
+[data-drop="stage"] #stage::after { content: "Drop CSV, TSV, JSON or NPZ"; position: absolute; z-index: 10; pointer-events: none; inset: 3%; display: grid; place-items: center; background: color-mix(in srgb,var(--paper) 80%,transparent); backdrop-filter: blur(7px); font: 380 clamp(26px,4vw,58px) var(--sans); border: 1px dashed var(--gold); border-radius: 22px; }
 [data-drop="drawer"] #drop-zone, [data-drop="proof"] #proof-drop { background: #edbe6622; outline: 2px dashed var(--gold); }
 @media (max-width: 490px) {
   #workbench header { padding-top: 15px; }
@@ -86,4 +86,35 @@ body:has(#workbench[open]) { overflow: hidden; }
   .engine-strip .match { margin-left: auto; }
   .value-row, .record-row { grid-template-columns: 1fr; gap: 3px; }
   .value-row code { text-align: left; }
+}
+
+#drop-zone { padding: 16px 12px 10px; }
+#drop-zone h3 { margin-bottom: 3px; }
+#drop-zone p, #drop-zone a, .matrix-toggle { font-size: 12px; margin: 4px 0; }
+.file-tools, .export-row, .sample-buttons, .threshold, .column-pickers { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.file-tools { margin-top: 9px; flex-wrap: wrap; }
+.file-tools .file-control { margin: 0; }
+.matrix-toggle { display: flex; align-items: center; }
+.sample-buttons { flex-wrap: wrap; margin: 13px 0; gap: 5px; }
+.sample-buttons button { color: var(--soft); font-size: 12px; min-height: 34px; padding: 0 10px; background: var(--surface); border: 1px solid var(--fine-glass); border-radius: 16px; }
+.sample-buttons button[aria-pressed=true] { color: var(--gold); border-color: var(--gold); }
+.column-pickers label { flex: 1; min-width: 0; font-size: 13px; }
+#workbench :is(textarea,select,input[type=text],#threshold) { background: var(--surface); border: 1px solid var(--edge); padding: 8px; color: var(--ink); border-radius: 8px; width: 100%; }
+#workbench textarea { display: block; margin: 8px 0; resize: vertical; min-height: 88px; font: 13px/1.4 var(--mono); }
+.threshold { justify-content: space-between; font-size: 14px; margin: 13px 0; }
+#workbench #threshold { width: 29%; }
+#proof-content .tail-result { font-size: 14px; color: var(--ink); background: var(--surface); border-left: 2px solid var(--gold); padding: 8px 12px; }
+#proof-content .export-row { margin-bottom: 16px; }
+#proof-content .export-row button { flex: 1; margin: 0; padding: 0 9px; font-size: 13px; }
+#proof-content:has(#drop-zone) .engine-card { margin: 12px 0; }
+#proof-content:has(#drop-zone) .engine-strip { margin-top: 4px; }
+#proof-content:has(#drop-zone) .engine-card details { margin-top: 0; }
+@media (max-width:490px) {
+  #proof-content:has(#drop-zone) { padding-top: 12px; }
+  #drop-zone { padding: 10px 7px; }
+  #drop-zone .file-tools { gap: 1px 6px; margin-top: 5px; }
+  #drop-zone .choose-button { font-size: 13px; padding: 0 10px; }
+  #proof-content:has(#drop-zone) .engine-strip { gap: 2px; }
+  #proof-content:has(#drop-zone) .engine { padding-inline: 2px; }
+  .threshold { font-size: 13px; }
 }

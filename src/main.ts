@@ -23,8 +23,9 @@ const sound = new Foley();
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const root = document.documentElement;
 const stage = el("stage");
-const anchors = { wheel: el("wheel"), subject: el("subject"), probe: el("probe") };
+const anchors = { threshold: el("threshold-marker"), wheel: el("wheel"), subject: el("subject"), probe: el("probe") };
 const prologue = el<HTMLDialogElement>("prologue");
+prologue.append(el("notice"));
 prologue.showModal();
 
 function preference(key: string, value?: string) {
@@ -34,7 +35,9 @@ function preference(key: string, value?: string) {
   } catch { return null; }
 }
 
-let preferFlat = preference("flat") === "true";
+// A reload starts a new 3D view, even in a tab that previously used Flat view.
+let preferFlat = false;
+try { sessionStorage.removeItem("starcream.flat"); } catch { /* Storage is optional. */ }
 let instrument: Instrument = {
   space: (preference("environment") ?? "space") === "space", daylight: preference("environment") === "daylight", reduced: motion.matches, probe: 233 / 499,
   common: false, inspecting: false, slope: 0, bracket: "variable", star: "heavy",
@@ -69,11 +72,11 @@ const panel: PanelActions = {
   leaveJourney() { if (game.state.step >= 0 || game.state.atlas) game.exit(); },
   load(file) {
     if (prologue.open) dismiss();
-    panel.leaveJourney();
+    if (game.state.step !== 4) panel.leaveJourney();
     notice();
     flyout();
     instrument = { ...instrument, inspecting: false, common: false, probe: 0 };
-    store.readUserFile(file);
+    workbench.read(file);
     sound.shift();
   },
 };
@@ -139,17 +142,18 @@ async function start() {
 function readiness(input: FrameInput) {
   const v = input.app.verdicts.primary;
   const status = el("readiness");
+  const released = input.app.chamber === "pulsar" && input.app.pulsarStage === "official" && !input.app.imported;
   const ready = v?.status === "done" && v.engines?.consensus === "matched";
   status.classList.toggle("ready", ready);
   control("guide").classList.toggle("ready", ready);
   const size = ready && v.engines?.wasmBytes ? (v.engines.wasmBytes/1000).toFixed(1) + " kB " : "";
-  text(el("engines"), ready ? "TypeScript BigInt + " + size + "Rust WASM ready"
+  text(el("engines"), ready ? "TS BigInt + " + size + "Rust WASM ✓"
     : v?.status === "failed" ? "The check failed."
     : v?.status === "done" ? v.engines?.consensus === "mismatch" ? "The engines disagree." : "TypeScript BigInt only"
     : !input.view && !el("notice").hidden ? el("notice").textContent! : "Checking the numbers in this browser…");
   const amount = ready && v.result.display.unmatched_percent_lower;
-  text(el("first-result"), ready && input.app.chamber === "pulsar" && !input.app.imported && amount
-    ? amount.replace(/^(\d+\.\d\d).*$/, "$1") + "% unmatched" : ready ? "Engines agree" : "");
+  text(el("first-result"), ready && released && amount
+    ? "Live check · PSR J0740+6620 (Zenodo 4773599): ≥ " + amount.replace(/^(\d+\.\d\d).*$/, "$1") + "% cannot match · " : ready ? "Engines agree · " : "");
 }
 
 const game = journey(store, sound, {
@@ -182,7 +186,6 @@ function render() {
     else b.removeAttribute("aria-current");
   });
   const nextMode = preferFlat ? "3D view" : "Flat view";
-  text(control("mode").querySelector("span")!, nextMode);
   control("flat").setAttribute("aria-pressed", String(preferFlat));
   control("flat").setAttribute("aria-label", nextMode);
   control("flat").title = nextMode;
@@ -218,6 +221,7 @@ function render() {
 
 function dismiss() {
   el("route").hidePopover();
+  stage.append(el("notice"));
   prologue.close();
   delete root.dataset.prologue;
   render();
@@ -228,6 +232,7 @@ control("overview").onclick = () => {
   window.scrollTo({top: 0, behavior: "instant"});
   root.dataset.prologue = "";
   control("return").hidden = false;
+  prologue.append(el("notice"));
   prologue.showModal();
   render();
 };
@@ -238,14 +243,27 @@ control("embark").onclick = () => {
   sound.travel();
   game.begin();
 };
-control("explore").onclick = () => { dismiss(); actions.select("pulsar"); };
+control("explore").onclick = () => {
+  dismiss();
+  actions.select("pulsar");
+  instrument = { ...instrument, inspecting: false, common: false, probe: 233 / 499 };
+  if (store.getState().pulsarStage !== "official" || store.getState().tampered) store.setPulsarStage("official");
+  else render();
+  scene?.reset();
+};
+function checkTable() {
+  if (prologue.open) dismiss();
+  if (game.state.step !== 4) actions.select("tables");
+  workbench.openTables();
+}
+control("check-table").onclick = control("check-csv").onclick = checkTable;
 el("route").querySelectorAll<HTMLButtonElement>("button").forEach(button => {
-  button.onclick = () => { dismiss(); actions.select(button.dataset.room as ChamberId); };
+  button.onclick = () => { dismiss(); if (button.dataset.room === "tables") checkTable(); else actions.select(button.dataset.room as ChamberId); };
 });
-control("mode").onclick = control("flat").onclick = () => {
+control("flat").onclick = () => {
   flyout();
   preferFlat = !preferFlat;
-  preference("flat", String(preferFlat));
+  try { sessionStorage.setItem("starcream.flat", String(preferFlat)); } catch { /* Storage is optional. */ }
   if (preferFlat) { scene?.dispose(); scene = undefined; }
   notice();
   render();
@@ -291,7 +309,7 @@ control("reset").onclick = () => scene?.reset();
 control("proof-action").onclick = actions.proof;
 motion.addEventListener("change", () => panel.set({ reduced: motion.matches }));
 el("chambers").querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
-  button.onclick = () => { notice(); actions.select(button.dataset.room as ChamberId); };
+  button.onclick = () => { notice(); if (button.dataset.room === "tables") checkTable(); else actions.select(button.dataset.room as ChamberId); };
 });
 
 const files: Record<string, Uint8Array> = {};

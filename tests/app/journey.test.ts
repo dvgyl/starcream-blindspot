@@ -41,13 +41,13 @@ function deficit(board: Board) {
 describe("guided observations", () => {
   it("allows any starting destination and remembers only completed tasks", () => {
     expect(count(completion)).toBe(tasks.length);
-    expect(chamberAt(14)).toBe("tables");
-    expect(chamberAt(5)).toBe("cosmology");
-    const mask = restoreProgress("28687");
+    expect(tasks).toHaveLength(8);
+    expect(tasks.map((_,i) => chamberAt(i))).toEqual([...Array(4).fill("pulsar"),...Array(4).fill("tables")]);
+    const mask = restoreProgress("239");
     expect(count(mask)).toBe(7);
     expect(progressIn(mask, 0)).toBe(15);
     expect(resumeAt(mask)).toBe(4);
-    expect(resumeAt(mask, 3)).toBe(15);
+    expect(resumeAt(mask, 1)).toBe(4);
     expect(resumeAt(completion, 1)).toBe(4);
     expect(resumeAt(completion)).toBe(0);
     for (const value of [null, "Infinity", "{}", "2.7", "-1", "65536"]) expect(restoreProgress(value)).toBe(0);
@@ -56,7 +56,7 @@ describe("guided observations", () => {
   it("keeps the same display coordinates at phone, tablet and desktop sizes", () => {
     for (const [w,h] of [[360,780],[390,844],[820,1180],[1440,740],[1280,900],[1920,1080]] as const) {
       const {radius,points} = atlasLayout(w,h);
-      expect(points).toHaveLength(4);
+      expect(points).toHaveLength(2);
       for (const p of points) {
         expect(p.x - 1.75 * radius).toBeGreaterThan(0);
         expect(p.x + 1.75 * radius).toBeLessThan(w);
@@ -64,6 +64,26 @@ describe("guided observations", () => {
         expect(p.y + radius).toBeLessThan(h);
       }
     }
+  });
+
+  it("requires a completed threshold check before the three puzzles",async () => {
+    const workers = fakeFactory();
+    const store = createAppStore({clientFactory:()=>new VerifyClient(workers.make)});
+    store.loadUserTables("table.csv",new TextEncoder().encode("x,a,b\n1,3,0\n2,0,1\n3,1,3"),"csv");
+    const evaluate = () => achieved({app:store.getState(),view:store.view(),instrument,observations:data},4);
+    const answer = () => workers.made[0]!.reply(0,r=>({...r,engines:{
+      consensus:"ts-only",tsMs:1,tsDigest:"test",tsVerdict:r.result.verdict,
+    }}));
+    await answer();
+    expect(evaluate()).toBe(false);
+    store.queryThreshold("2");
+    expect(evaluate()).toBe(false);
+    await answer();
+    expect(evaluate()).toBe(true);
+    store.queryThreshold("");
+    await answer();
+    expect(evaluate()).toBe(false);
+    store.dispose();
   });
 
   it("restores a private table and submits a new check after playing", () => {
@@ -85,17 +105,17 @@ describe("guided observations", () => {
     const store = storeWithFiles();
     for (let seed = 0; seed < 96; seed++) {
       const run = challenge(seed * 172637);
-      for (const step of [0,4,8]) {
+      for (const step of [0]) {
         const chamber = chamberAt(step);
         const f: FrameInput = {
-          app: { ...INITIAL_STATE, chamber, cosmoCatalog: run.catalog },
-          instrument: { ...instrument, slope: run.slope, star: run.star },
+          app: { ...INITIAL_STATE, chamber },
+          instrument,
           observations: data, journey: { ...initialJourney, step, challenge: run }, view: store.view(chamber),
         };
         const target = targetFor(f)!;
         expect(target.name).not.toMatch(/undefined|NaN/);
         expect(target.found).toBe(false);
-        const max = step === 0 ? 499 : step === 4 ? 700 : 71;
+        const max = 499;
         const fraction = Math.round(target.mark * max) / max;
         expect(detent(f, fraction)).toBeCloseTo(target.mark);
         const active = { ...f, instrument: { ...f.instrument, probe: fraction } };

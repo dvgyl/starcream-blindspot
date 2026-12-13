@@ -13,9 +13,10 @@ import { at, instances } from "./parts.ts";
 const face = /* glsl */ `
   varying vec3 world, normalWorld;
   varying vec2 coord;
-  varying float level, ordinal;
+  varying float level, ordinal, baseline;
   uniform float day, t, prism, cut, cells, thin, clearGlass, band;
   uniform vec3 tint;
+  uniform float highlight;
   void main(){
     vec3 eye = normalize(cameraPosition - world);
     vec3 n = normalize(normalWorld);
@@ -55,16 +56,24 @@ const face = /* glsl */ `
     float fold = fract(.13*ordinal + sin(ordinal*2.63)*.014);
     color *= (.4+.58*body)*(.61+.56*fold);
     color += vec3(.013,.024,.032)*refraction;
+    if (baseline > 0.) {
+      float delta = level*y - baseline;
+      float crest = smoothstep(-.018,.028,delta) * step(233.,ordinal) * step(ordinal,457.);
+      color = mix(color, vec3(2.1,.16,.018) + vec3(.9,.17,.03)*edge, crest * highlight);
+      float outline = 1.-smoothstep(.006,.018+fwidth(delta),abs(delta));
+      color = mix(color,vec3(.03,1.14,2.3),outline*.95);
+      alpha += crest*.3*highlight;
+    }
     gl_FragColor = vec4(color,clamp(alpha * mix(1., .94, thin)*(.34 + .66*body),.0,1.));
     ${finish}
   }`;
 
 const blade = /* glsl */ `
-  attribute float weight, previous, indexOfCell;
+  attribute float weight, previous, indexOfCell, referenceHeight;
   uniform float phase, growth;
   varying vec3 world, normalWorld;
   varying vec2 coord;
-  varying float level, ordinal;
+  varying float level, ordinal, baseline;
   void main() {
     vec3 q = position;
     float delay = .44 * clamp(instanceMatrix[3].x / 6.35 + .5,0.,1.);
@@ -78,6 +87,7 @@ const blade = /* glsl */ `
     coord = uv;
     level = height;
     ordinal = indexOfCell;
+    baseline = referenceHeight;
     gl_Position = projectionMatrix * viewMatrix * p;
   }`;
 
@@ -86,7 +96,7 @@ export const xAt = (fraction: number) => span * (fraction - .5);
 export const zero = .476;
 
 export function blades(parent: Group, o: Optics, kit: Kit, options: {
-  heights: readonly number[]; z: number; tint: number; clear: number; bands?: boolean; layer?: number;
+  reference?: readonly number[]; heights: readonly number[]; z: number; tint: number; clear: number; bands?: boolean; layer?: number;
   bounds?: { lower: readonly number[]; upper: readonly number[] }; grid?: readonly number[];
 }) {
   const { heights, z, tint, clear, bands, bounds, grid } = options;
@@ -96,6 +106,7 @@ export function blades(parent: Group, o: Optics, kit: Kit, options: {
   const bar = new BoxGeometry();
   const current = new InstancedBufferAttribute(Float32Array.from(heights), 1);
   const previous = new InstancedBufferAttribute(Float32Array.from(heights), 1);
+  bar.setAttribute("referenceHeight", new InstancedBufferAttribute(options.reference ? Float32Array.from(options.reference) : new Float32Array(count), 1));
   bar.setAttribute("weight", current);
   bar.setAttribute("previous", previous);
   bar.setAttribute("indexOfCell", new InstancedBufferAttribute(Float32Array.from(heights, (_,i) => i), 1));
@@ -103,7 +114,7 @@ export function blades(parent: Group, o: Optics, kit: Kit, options: {
     tint: { value: new Color(tint) }, day: o.day, t: o.time,
     prism: { value: 0 }, cut: { value: 0 }, cells: { value: 0 },
     clearGlass: { value: clear }, thin: { value: dense ? 1 : 0 }, phase: { value: 1 }, growth: { value: 0 },
-    band: { value: bands ? 1 : 0 },
+    highlight: { value: 0 }, band: { value: bands ? 1 : 0 },
   };
   const mat = kit.keep(new ShaderMaterial({
     vertexShader: blade, fragmentShader: face, transparent: true, depthWrite: false, uniforms: u,
@@ -129,6 +140,7 @@ export function blades(parent: Group, o: Optics, kit: Kit, options: {
   let travel = 1;
   return {
     mesh,
+    highlight(value: number) { u.highlight.value = value; },
     grow() {
       u.growth.value = 1;
       travel = 0;
@@ -179,7 +191,7 @@ export function streams(parent: Group, o: Optics, kit: Kit) {
       varying float gain;
       void main(){
         float d = length(2.*gl_PointCoord-1.);
-        gl_FragColor = vec4(vec3(3.6,1.58,.29),gain*(1.-smoothstep(.02,1.,d)));
+        gl_FragColor = vec4(vec3(2.1,.73,.065),gain*(1.-smoothstep(.02,1.,d)));
         ${finish}
       }`,
   }));
@@ -203,7 +215,7 @@ export function streams(parent: Group, o: Optics, kit: Kit) {
         const power = Math.min(1, Math.sqrt(amount * 85));
         const count = Math.max(1, Math.ceil(amount * 500));
         for (let j = 0; j < count; j++) {
-          src.push(atNode(from), zero + a[from]!, -.49);
+          src.push(atNode(from), zero + a[from]!, -front);
           dest.push(atNode(to), zero + b[to]!, front);
           attr.push((j / count + i * .30901699) % 1, ((i + j) * .7134) % 1, power);
         }
@@ -217,7 +229,7 @@ export function streams(parent: Group, o: Optics, kit: Kit) {
     },
     frame(reduced: boolean, show: boolean) {
       const age = o.time.value - u.start.value;
-      u.strength.value = (show ? .88 : .22) + (reduced ? 0 : .4 * Math.exp(-age * 1.4));
+      u.strength.value = (show ? .67 : .045) + (reduced ? 0 : .4 * Math.exp(-age * 1.4));
     },
   };
 }

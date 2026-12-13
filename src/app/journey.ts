@@ -1,14 +1,10 @@
 import type { FrameInput } from "./instrument.ts";
-import { CHAMBERS } from "./state.ts";
 import type { ChamberId } from "./state.ts";
-import { field, nearest, stellar } from "./observations.ts";
 
-export const destinations = ["Missing weight", "Dark energy", "Stellar core", "Balance lab"];
+export const destinations = ["Missing weight", "Your tables"];
 export const chapters = [
   ["The missing weight", "Find where two mass tables for the same pulsar disagree."],
-  ["Across zero", "See how a smoothness limit reverses the comparison in the DESI DR2 distance model."],
-  ["Inside a neutron star", "Test how the crust changes the density bracket when cₛ² ≤ 1/3."],
-  ["The last match", "Use the pulsar test on a height table, then balance the weights yourself."],
+  ["Your tables", "Check a threshold. Then match the weights in three puzzles."],
 ] as const;
 export const flightSeconds = .92;
 
@@ -17,22 +13,14 @@ export const tasks = [
   ["Restore the missing bins", "0.72% still has no match", "Use the right arrow to restore the bins.", "step-next"],
   ["Keep all the weight", "The gap closed to 0%", "Advance the repair lever one more step.", "step-next"],
   ["Change one proof digit", "Short by 1 unit", "Turn the brass wheel. It changes the stored cut only.", "edit-shortcut"],
-  ["Find the gate at z = 0.295", "Pantheon+ gate found", "Use the magnifier. Move the light to 0.295 with no slope cap.", "inspect-shortcut"],
-  ["Set the slope cap to 2", "The needle crossed zero", "Keep Pantheon+ selected. Use the right arrow to set λ ≤ 2.", "step-next"],
-  ["Tighten the cap to 1", "The lower bound increased", "Use the right arrow to set λ ≤ 1.", "step-next"],
-  ["Find the BAO gate at z = 0.510", "BAO gate found", "Open the centre control. Choose BAO + CMB. Use the magnifier to find 0.510.", "stage-control"],
-  ["Slice the star to its centre", "You reached the core", "Use the magnifier. Move the slider to the left end.", "inspect-shortcut"],
-  ["Find the surface at zero pressure", "Density remains above zero", "Use variable layers. Move the slider to the right end.", "inspect-shortcut"],
-  ["Select the 1.4 M☉ star", "Same scale, different radius", "Use either arrow to change the mass.", "step-next"],
-  ["Fit the fixed crust", "Fixed crust selected", "Open the centre control. Choose Fixed soft crust.", "stage-control"],
-  ["Find the five children at 61.7″", "No mid-parent value fits", "Use the magnifier. Find the shortest children in Galton’s table.", "inspect-shortcut"],
+  ["Check a table at a threshold", "Threshold checked", "Open Check CSV. Try the 3-row hand check or enter a threshold for your own table. Close the panel to continue.", "check-csv"],
   ["Move one gold unit", "All units fit", "Pick a gold unit. Move it to another column. Each blue unit can reach its own column or either neighbour.", "tokens"],
   ["Balance both ends", "Both ends fit", "Each blue unit needs one gold unit in the same column or a neighbouring column.", "tokens"],
   ["Match every blue unit", "All units fit", "Gold can move anywhere. Each blue unit can only reach one column to either side.", "tokens"],
 ] as const;
 
 export const completion = (1 << tasks.length) - 1;
-export const chamberAt = (step: number): ChamberId => CHAMBERS[Math.floor(step / 4)]!.id;
+export const chamberAt = (step: number): ChamberId => step < 4 ? "pulsar" : "tables";
 export const progressIn = (mask: number, chapter: number) => (mask >>> (chapter * 4)) & 15;
 export const count = (mask: number) => tasks.reduce((n, _, i) => n + ((mask >>> i) & 1), 0);
 export function resumeAt(mask: number, chapter?: number) {
@@ -118,8 +106,8 @@ export function achieved(f: FrameInput, step: number): boolean {
   const v = a.verdicts[step === 3 ? "fixture" : "primary"];
   if (v?.status !== "done" || !v.engines || v.engines.consensus === "mismatch") return false;
   const { verdict } = v.result;
-  if (f.journey?.challenge && step < 13) {
-    return i.inspecting && !!targetFor(f)?.found && (verdict === "bound-confirmed" || verdict === "excluded");
+  if (f.journey?.challenge && step === 0) {
+    return i.inspecting && !!targetFor(f)?.found && verdict === "excluded";
   }
   if (step === 3) return verdict === "check-failed" && v.result.failures.some(x => x.code === "claim-not-met") && v.result.headline.endsWith("Short by 1 unit");
   if (view.chamber === "pulsar") {
@@ -128,23 +116,9 @@ export function achieved(f: FrameInput, step: number): boolean {
     if (step === 1) return a.pulsarStage === "keep-dropped-bin" && verdict === "excluded";
     return a.pulsarStage === "mass-transfer" && verdict === "fits";
   }
-  if (view.chamber === "cosmology") {
-    const data = field(f)!;
-    if (verdict !== "bound-confirmed") return false;
-    if (step === 7) return a.cosmoCatalog === "BAO" && i.inspecting && Math.round(i.probe * 700) === 510;
-    if (a.cosmoCatalog !== "Pantheon") return false;
-    if (step === 4) return !i.slope && i.inspecting && Math.round(i.probe * 700) === 295;
-    return !!data.capped && i.slope === (step === 5 ? 2 : 1);
-  }
-  if (view.chamber === "qcd") {
-    const s = stellar(f)!;
-    if (verdict !== "bound-confirmed") return false;
-    if (step === 8) return i.inspecting && s.index === 0;
-    if (step === 9) return i.inspecting && i.bracket === "variable" && s.index === s.profile.r_km.length - 1;
-    return step === 10 ? i.star === "star14" : i.bracket === "fixed";
-  }
-  if (step === 12) return a.userTables.status === "example" && a.tablesExample === "galton" && i.inspecting &&
-    Math.round(i.probe * (view.x.length - 1)) === 0 && verdict === "excluded";
+  if (view.chamber !== "tables") return false;
+  if (step === 4) return a.userTables.status === "loaded" && (verdict === "fits" || verdict === "excluded")
+    && Object.keys(v.result.values).some(k => k.startsWith("threshold_gap@"));
   return !!f.journey?.board && a.userTables.status === "loaded" && verdict === "fits";
 }
 
@@ -153,19 +127,14 @@ export function atlasLayout(width: number, height: number) {
   const stacked = width < 700 || width < height * 1.04;
   const radius = stacked ? Math.min(width * .117, height * .077) : Math.min(width * .063, height * .109);
   const places = stacked
-    ? [[.26,.286],[.74,.312],[.74,.628],[.26,.608]]
-    : [[.142,.526],[.375,.347],[.626,.548],[.859,.362]];
+    ? [[.5,.303],[.5,.602]]
+    : [[.31,.44],[.69,.46]];
   return { radius, stacked, points: places.map(([x,y]) => ({ x: x! * width, y: y! * height })) };
 }
 
 /** A new challenge uses only pinned samples and a separate set of counters. */
 export interface Challenge {
   readonly bin: number;
-  readonly fieldIndex: number;
-  readonly pressureIndex: number;
-  readonly catalog: "Pantheon" | "Dovekie" | "Union" | "BAO";
-  readonly slope: 1 | 2;
-  readonly star: "heavy" | "star14";
   readonly board: Board;
 }
 
@@ -193,9 +162,7 @@ export function challenge(seed: number): Challenge {
     if (minimum >= 2 && minimum <= 5) { board = next; break; }
   }
   return {
-    bin: 116 + pick(235), fieldIndex: 17 + pick(73), pressureIndex: 11 + pick(49),
-    catalog: (["Pantheon","Dovekie","Union","BAO"] as const)[pick(4)]!,
-    slope: pick(2) ? 1 : 2, star: pick(2) ? "heavy" : "star14", board,
+    bin: 116 + pick(235), board,
   };
 }
 
@@ -204,7 +171,7 @@ export function readingNumber(value: number) {
 }
 
 export function targetFor(input: FrameInput) {
-  const { journey: j, view, app, instrument: i, observations: data } = input;
+  const { journey: j, view, app, instrument: i } = input;
   const run = j?.challenge;
   if (!j || !run || !view) return;
   if (j.step === 0 && view.chamber === "pulsar") {
@@ -214,33 +181,11 @@ export function targetFor(input: FrameInput) {
       tip: "Inspect the released table. Find bin " + run.bin + ".", mark: run.bin / 499,
     };
   }
-  if (j.step === 4 && view.chamber === "cosmology" && data) {
-    const source = data.catalogs[run.catalog][run.slope].curve;
-    const index = run.fieldIndex;
-    const z = source.z[index]!;
-    const name = { Pantheon: "Pantheon+", Dovekie: "DES-Dovekie", Union: "Union3.1", BAO: "BAO + CMB" }[run.catalog];
-    return {
-      name: "Find φ / Mₚ = " + readingNumber(source.phi_over_Mpl[index]!),
-      found: i.slope === run.slope && app.cosmoCatalog === run.catalog && nearest(source.z, i.probe * .7) === index,
-      tip: name + " with λ ≤ " + run.slope + ". Look near z = " + z.toFixed(3) + ".", mark: Math.round(1000 * z) / 700,
-    };
-  }
-  if (j.step === 8 && view.chamber === "qcd") {
-    const profile = view.brackets.find(b => b.id === "variable")!.profiles[run.star];
-    const n = run.pressureIndex;
-    const name = run.star === "heavy" ? "2.08" : "1.4";
-    return {
-      name: "Find P = " + readingNumber(profile.P_MeV_fm3[n]!) + " MeV/fm³",
-      found: i.star === run.star && i.bracket === "variable" && stellar(input)?.index === n,
-      tip: "Use the " + name + " M☉ star with variable layers. Look near r = " + profile.r_km[n]!.toFixed(3) + " km.",
-      mark: n / (profile.r_km.length - 1),
-    };
-  }
 }
 
 /** Keep keyboard steps exact. Snap only during a pointer drag. */
 export function detent(input: FrameInput, fraction: number) {
-  const { app, instrument: i, journey: j } = input;
+  const { app, instrument: i } = input;
   const target = targetFor(input);
   if (target && Math.abs(fraction - target.mark) < .011) return target.mark;
   if (app.chamber === "pulsar") {
@@ -256,6 +201,5 @@ export function detent(input: FrameInput, fraction: number) {
     const gate = (app.cosmoCatalog === "Pantheon" ? .295 : .51) / .7;
     if (!target && Math.abs(fraction - gate) < .013) return gate;
   }
-  if (j?.step === 12 && fraction < .04) return 0;
   return fraction;
 }

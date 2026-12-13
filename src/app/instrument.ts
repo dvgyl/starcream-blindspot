@@ -41,6 +41,7 @@ export interface Observatory {
 }
 
 export interface Anchors {
+  readonly threshold: HTMLElement;
   readonly wheel: HTMLElement;
   readonly subject: HTMLElement;
   readonly probe: HTMLElement;

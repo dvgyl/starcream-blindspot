@@ -3,9 +3,9 @@ import {
   PlaneGeometry, QuadraticBezierCurve3, Scene, ShaderMaterial, Vector3,
 } from "three";
 import type { WebGLRenderer } from "three";
-import { atlasLayout, flightSeconds, initialJourney, progressIn } from "../app/journey.ts";
+import { atlasLayout, flightSeconds, progressIn } from "../app/journey.ts";
 import type { Journey } from "../app/journey.ts";
-import { binary, ringWorld, spiral, sun } from "./celestial.ts";
+import { binary, ringWorld } from "./celestial.ts";
 import { Kit } from "./fixtures.ts";
 import { clamp, ease } from "./motion.ts";
 import { finish } from "./optics.ts";
@@ -73,7 +73,7 @@ export function skyAtlas() {
   const camera = new OrthographicCamera(0,1,1,0,.1,5000);
   camera.position.z=2000;
   const sky = orbitSky(true);
-  const time={value:0}, scale={value:1}, rush={value:0};
+  const time={value:0}, rush={value:0};
   const skyMat=kit.keep(new ShaderMaterial({
     uniforms:{image:{value:sky.sky},time,rush,focus:{value:new Color(.5,.5,0)}},
     vertexShader:"varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,1.,1.);}",
@@ -100,14 +100,14 @@ export function skyAtlas() {
   const background=part(scene,new PlaneGeometry(2,2),skyMat);
   background.frustumCulled=false;
   background.renderOrder=-1000;
-  const bodies=[binary,spiral,sun,ringWorld].map((build)=>{
+  const bodies=[binary,ringWorld].map((build)=>{
     const mount=group(scene);
-    const paint=build(mount,kit,time,scale);
+    const paint=build(mount,kit,time);
     const glow=kit.halo(mount,0xffbc4c,.32,5.7,5.7,[0,0,-2.2]);
     const light=kit.halo(mount,0x88baff,.17,5.4,5.4,[0,0,-2.3]);
     return { mount,paint,glow,light,focus:0 };
   });
-  const routes=[0,1,2].map(i=>flightPath(scene,kit,time,i));
+  const routes=[flightPath(scene,kit,time,0)];
   let width=0,height=0,radius=1;
   let flight=0,arrival=0;
   return {
@@ -115,14 +115,7 @@ export function skyAtlas() {
       flight=arrival=0;
       skyMat.uniforms.focus!.value.setRGB(.5,.5,0);
     },
-    compile(renderer: WebGLRenderer) { return renderer.compileAsync(scene,camera); },
-    prepare(renderer: WebGLRenderer, w: number, h: number, ratio: number) {
-      // Compilation alone leaves the buffers and the sky texture empty. Draw once
-      // while the canvas is detached, then rewind the entrance animation.
-      this.render(renderer, w, h, ratio, initialJourney, 0, true);
-      this.reset();
-    },
-    render(renderer: WebGLRenderer,w: number,h: number,ratio: number,journey: Journey,dt: number,reduced:boolean) {
+    render(renderer: WebGLRenderer,w: number,h: number,journey: Journey,dt: number,reduced:boolean) {
       if (w!==width || h!==height) {
         width=w; height=h;
         const layout=atlasLayout(w,h);
@@ -155,7 +148,6 @@ export function skyAtlas() {
       camera.rotation.z=.112*entry-.083*bend;
       camera.zoom=zoom;
       camera.updateProjectionMatrix();
-      scale.value=ratio*radius/79*zoom;
       for (const [index,b] of bodies.entries()) {
         const reached=progressIn(journey.progress,index)===15;
         b.focus+=(Number(journey.focus===index)-b.focus)*(reduced?1:1-Math.exp(-dt*10.5));

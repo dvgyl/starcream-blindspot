@@ -291,7 +291,8 @@ export function world(scene: Scene, o: Optics) {
       fill.intensity = 0.28 + 0.35 * day;
       markers.forEach((m, i) => {
         m.active.visible = CHAMBERS[i]!.id === chamber;
-        m.seal.visible = progressIn(progress, i) === 15;
+        const room = CHAMBERS[i]!.id;
+        m.seal.visible = (room === "pulsar" || room === "tables") && progressIn(progress, room === "pulsar" ? 0 : 1) === 15;
       });
     },
     dispose() { orbit.dispose(); key.shadow.dispose(); backdrop.dispose(); release(distant); },

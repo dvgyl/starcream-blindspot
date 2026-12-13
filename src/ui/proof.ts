@@ -3,6 +3,7 @@ import type { FrameInput } from "../app/instrument.ts";
 import { isGalton, readout, seriesNames } from "../app/readout.ts";
 import { SLOT_ROLES, SLOTS } from "../app/state.ts";
 import type { AppStore, SlotName } from "../app/state.ts";
+import { formatLower, formatUpper, fromInteger, mul, parseFractionString, toFractionString } from "../exact/rational.ts";
 import { canonicalJson } from "../exact/digest.ts";
 import { parityView, VERDICT_LABELS } from "../evidence/result.ts";
 import type { VerdictState } from "../worker/client.ts";
@@ -88,6 +89,75 @@ function download(source: string, kind: string) {
   a.click();
   a.remove();
   window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+type Checked = Extract<VerdictState, {status:"done"}>;
+
+export function thresholdSummary(values: Readonly<Record<string,string>>) {
+  const percent = (key: string, upper = false) => {
+    const value = mul(parseFractionString(values[key]!),fromInteger(100n));
+    return (upper ? formatUpper : formatLower)(value,2);
+  };
+  return Object.keys(values).filter(k => k.startsWith("threshold_gap@")).map(key => {
+    const t = key.slice("threshold_gap@".length);
+    const range = (id: string) => percent("tail_"+id+"_lower@"+t)+"–"+percent("tail_"+id+"_upper@"+t,true)+"%";
+    return "X ≥ "+t+": Table A allows "+range("a")+" · Table B allows "+range("b")+" · minimum gap ≥ "+percent(key)+" pp";
+  });
+}
+
+export function refereeReport(v: Checked, digests: readonly string[] = [], context = "") {
+  const {result:r,engines} = v;
+  const agreement = engines?.consensus === "matched" ? "TS BigInt + Rust WASM agree."
+    : engines?.consensus === "mismatch" ? "The engines disagree." : "Only TypeScript ran.";
+  const fraction = r.values.unmatched_fraction;
+  return [
+    "## Starcream referee report",
+    "**Verdict** "+VERDICT_LABELS[r.verdict]+". "+r.headline,
+    ...(fraction ? ["Exact share that cannot match: "+toFractionString(mul(parseFractionString(fraction),fromInteger(100n)))+"%."] : []),
+    ...thresholdSummary(r.values), agreement,
+    ...digests.map((hash,i) => "Input "+(i+1)+" SHA-256: `"+hash+"`"),
+    "Canonical input SHA-256: `"+r.payloadDigest+"`",
+    ...(context ? [context] : []),
+    "The check compares normalized weights in closed midpoint cells. It is not a statistical test. The arrays cannot identify production code.",
+    "Save the proof in the repository root. Run `python3 python/verify_parity.py starcream-transport.json`.",
+  ].join("\n\n");
+}
+
+export function exportActions(host: HTMLElement, store: AppStore, input: FrameInput, slot: SlotName = "primary") {
+  const v = input.app.verdicts[slot];
+  const source = store.exportProof(slot);
+  if (!source || v?.status !== "done") return;
+  const row = label("div","","export-row");
+  const save = action("Download proof",()=>download(source,v.result.kind),"save-proof");
+  save.id = "download-proof";
+  row.append(save);
+  if (v.result.kind === "transport") {
+    const local = input.app.userTables;
+    const pulsar = input.app.chamber === "pulsar" || (local.status === "example" && input.app.tablesExample === "pulsar");
+    const context = pulsar ? "PSR J0740+6620 · Zenodo 4773599 · " +
+      (input.app.chamber === "pulsar" ? input.app.pulsarStage : "official") +
+      ". This gives no evidence against the published mass."
+      : isGalton(input) ? GALTON_EXPECTED : "";
+    const report = refereeReport(v,input.app.chamber === "tables" ? local.digests : undefined,context);
+    const copy = action("Copy referee report",async () => {
+      try {
+        await navigator.clipboard.writeText(report);
+        copy.textContent = "✓ Report copied";
+      } catch {
+        const area = document.createElement("textarea");
+        area.readOnly = true;
+        area.value = report;
+        area.setAttribute("aria-label","Referee report");
+        row.after(area);
+        area.select();
+        copy.textContent = "Select and copy below";
+        copy.disabled = true;
+      }
+    },"choose-button");
+    copy.id = "copy-report";
+    row.append(copy);
+  }
+  host.append(row);
 }
 
 function research(input: FrameInput): HTMLElement[] {
@@ -181,12 +251,7 @@ export function proofPage(host: HTMLElement, store: AppStore, input: FrameInput,
     else if (app.chamber === "pulsar" && slot === "primary" && app.pulsarStage === "official") host.append(label("p",PULSAR_TAIL,"drawer-subtitle"));
   }
   if (v?.status === "done") {
-    const source = store.exportProof(slot);
-    if (source) {
-      const save = action("Download proof",()=>download(source,v.result.kind),"save-proof");
-      save.id = "download-proof";
-      host.append(save);
-    }
+    exportActions(host,store,input,slot);
     if (trace) {
       const steps = label("ol","","trace");
       for (const entry of v.result.trace) {

@@ -14,8 +14,8 @@ import { COSMO_CATALOGS, PULSAR_STAGES } from "../adapters/event-records.ts";
 import type { CosmoCatalog, PulsarStage } from "../adapters/event-records.ts";
 import { RECIPES } from "../adapters/recipes.ts";
 import type { RecipeName } from "../adapters/recipes.ts";
-import { prepareTable } from "./table-file.ts";
-import type { PreparedTable } from "./table-file.ts";
+import { preparePayload, prepareTable } from "./table-file.ts";
+import type { FileOptions, PreparedTable, TableInfo } from "./table-file.ts";
 import { compareClaims, loadEvidenceDocument } from "../evidence/document.ts";
 import type { ReimportComparison } from "../evidence/document.ts";
 import { findByName, SITE_MANIFEST, verifyPinnedBytes } from "../evidence/manifest.ts";
@@ -64,11 +64,11 @@ export const TABLE_EXAMPLES: Readonly<Record<TablesExample, { readonly recipe: R
   pulsar: { recipe: "event-pulsar-official", label: "PSR J0740+6620: released pdf_M1 against the two-mass marginal" },
 };
 
-export type UserTables =
+export type UserTables = TableInfo & (
   | { readonly status: "example" }
   | { readonly status: "reading"; readonly name: string }
   | { readonly status: "loaded"; readonly name: string; readonly document: Uint8Array }
-  | { readonly status: "error"; readonly name: string; readonly message: string };
+  | { readonly status: "error"; readonly name: string; readonly message: string });
 
 export interface ImportedProof {
   readonly name: string;
@@ -207,7 +207,8 @@ export interface AppStore {
   /** "Change this proof digit". Ignored when the chamber has no tamper. */
   setTampered(on: boolean): void;
   loadFiles(files: Readonly<Record<string, Uint8Array>>): void;
-  readUserFile(file: File): void;
+  readUserFile(options: FileOptions): void;
+  queryThreshold(threshold: string): void;
   loadUserTables(name: string, bytes: Uint8Array, format: "csv" | "json", thresholds?: readonly string[]): void;
   useExampleTables(example?: TablesExample): void;
   /** Offline re-verify: check a downloaded proof file. The recomputed verdict replaces the file's claim. */
@@ -316,10 +317,12 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
 
   let reader: Worker | undefined;
   const accept = (table: PreparedTable) => {
-    if (table.status === "loaded") tableViews.set(table.document, table.view);
-    const userTables: UserTables = table.status === "error" ? table : {
-      status: "loaded", name: table.name, document: table.document,
-    };
+    let userTables: UserTables;
+    if (table.status === "loaded") {
+      const { view, ...loaded } = table;
+      tableViews.set(table.document, view);
+      userTables = loaded;
+    } else userTables = table;
     if (state.chamber === "tables" && !state.imported) refresh({ ...state, userTables });
     else { state = { ...state, userTables }; emit(); }
   };
@@ -352,7 +355,18 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
       state = { ...state, chamber: "tables", imported: undefined };
       accept(prepareTable(name, bytes, format, thresholds));
     },
-    readUserFile(file) {
+    queryThreshold(threshold) {
+      const local = state.userTables;
+      const source = local.status === "loaded" ? new TextDecoder().decode(local.document) : store.exportProof();
+      if (!source || state.chamber !== "tables" || state.imported) return;
+      // All three columns in the generated transport payload are exact strings.
+      const { payload } = JSON.parse(source);
+      const name = local.status === "example" ? TABLE_EXAMPLES[state.tablesExample].label : local.name;
+      const updated = preparePayload(name, { ...payload, thresholds: threshold ? [threshold] : [], scope: "weights as given" });
+      accept({ ...local, ...updated });
+    },
+    readUserFile(options) {
+      const { file } = options;
       reader?.terminate();
       const reading = { status: "reading", name: file.name } as const;
       refresh({ ...state, chamber: "tables", userTables: reading });
@@ -367,7 +381,7 @@ export function createAppStore(options: { readonly clientFactory: () => SlotClie
         reader = worker = new Worker(new URL("../worker/table.worker.ts", import.meta.url), { type: "module" });
         worker.onmessage = ({ data }: MessageEvent<PreparedTable>) => finish(data);
         worker.onerror = error;
-        worker.postMessage(file);
+        worker.postMessage(options);
       } catch { error(); }
     },
     useExampleTables: (example) => refresh({ ...state, chamber: "tables", tablesExample: example ?? state.tablesExample, userTables: { status: "example" } }),

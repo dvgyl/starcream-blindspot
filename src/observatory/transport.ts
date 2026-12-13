@@ -1,4 +1,4 @@
-import type { Group } from "three";
+import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, MeshBasicMaterial, type Group } from "three";
 import { binary } from "./celestial.ts";
 import type { FrameInput } from "../app/instrument.ts";
 import type { PulsarView, TablesView } from "../app/views.ts";
@@ -8,7 +8,7 @@ import { tracks } from "./carriage.ts";
 import { caliper, Kit, slider, surround } from "./fixtures.ts";
 import { clamp, ease, settle } from "./motion.ts";
 import type { Optics } from "./optics.ts";
-import { block, cylinder, fillet, graduations, group, HALF, machine, ring, rod } from "./parts.ts";
+import { at, block, cylinder, fillet, graduations, group, HALF, machine, ring, rod } from "./parts.ts";
 
 /** A separate orrery illustrates a pulse travelling past the companion. */
 function timing(root: Group, o: Optics, kit: Kit) {
@@ -82,11 +82,30 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
   let b = selected(input);
   const blue = 0x36a7c6, honey = 0xe98b24;
   const rows = group(root);
-  const back = blades(rows, o, kit, { heights: a, z: -.49, tint: blue, clear: .17, layer: 2 });
-  const front = blades(rows, o, kit, { heights: b, z: .487, tint: honey, clear: .54, layer: 3 });
+  const z = pulsar ? .23 : .487;
+  const back = blades(rows, o, kit, { heights: a, z: -z, tint: blue, clear: .17, layer: 2 });
+  const front = blades(rows, o, kit, { heights: b, z, tint: honey, ...(pulsar ? { reference: a } : {}), clear: .54, layer: 3 });
   const bandOptions = { bands: true, bounds: view.cells, grid, clear: .8, layer: 4 };
-  const behind = blades(rows, o, kit, { ...bandOptions, heights: a, z: -.49, tint: blue });
-  const ahead = blades(rows, o, kit, { ...bandOptions, heights: b, z: .487, tint: honey });
+  const behind = blades(rows, o, kit, { ...bandOptions, heights: a, z: -z, tint: blue });
+  const ahead = blades(rows, o, kit, { ...bandOptions, heights: b, z, tint: honey });
+  // The blue outline and the gold crests use the same height scale.
+  let threshold: Group | undefined;
+  if (pulsar) {
+    const upper = grid.findIndex(x => x >= 2.08);
+    const lo = grid[upper - 1]!;
+    const atCut = xAt((upper - 1 + (2.08 - lo) / (grid[upper]! - lo)) / (grid.length - 1));
+    const plane = group(rows, atCut, zero, 0);
+    threshold = group(plane, 0, 2.86, .59);
+    block(plane, o.glass, [.024, 2.82, 1.18], [0, 1.41, 0]).renderOrder = 6;
+    const light = kit.keep(new MeshBasicMaterial({ color: 0xbfefff, toneMapped: false, transparent: true, depthWrite: false }));
+    for (const side of [-1, 1]) rod(plane, light, .008, [0,0,side*.59], [0,2.82,side*.59]).renderOrder = 8;
+    rod(plane, light, .01, [0,2.82,-.59], [0,2.82,.59]).renderOrder = 8;
+    const outline = new BufferGeometry();
+    const points = a.flatMap((h,i) => [xAt(i/(a.length-1)), zero+h, z-.04]);
+    outline.setAttribute("position", new Float32BufferAttribute(points, 3));
+    const line = kit.keep(new LineBasicMaterial({ color: 0x85e5ff, toneMapped: false, transparent: true, depthWrite: false }));
+    at(rows,new Line(outline,line)).renderOrder = 5;
+  }
   const ribbons = streams(rows, o, kit);
   const orrery = pulsar ? timing(root, o, kit) : undefined;
   const surroundRadius = pulsar ? 2.45 : 2.67;
@@ -156,9 +175,10 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
         start = spread; progress = 0; target = next;
       }
     }
-    ribbons.update(verified?.diagram, a, b, .487);
+    ribbons.update(verified?.diagram, a, b, z);
+    front.highlight(!pulsar ? 0 : f.app.pulsarStage === "official" ? 1 : f.app.pulsarStage === "keep-dropped-bin" ? .12 : 0);
     const source = pulsar ? (common ? view.commonCut : view.hallCut).sourceNodes : undefined;
-    cuts.visible = !!source && (common || f.app.pulsarStage === "official") && Math.round(f.instrument.probe * 499) === source[0];
+    cuts.visible = !!source && (common || f.app.pulsarStage === "official") && (!common || Math.round(f.instrument.probe * 499) === source[0]);
     if (cuts.visible && source) {
       const left = xAt(source[0] / 499);
       snappedEnd = xAt(source[1] / 499);
@@ -169,7 +189,7 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
     current = f;
   };
   return {
-    root, ...(orrery ? { subject: orrery.mark } : {}), probe: pin, rail: [min, maxPos],
+    root, ...(threshold ? { threshold } : {}), ...(orrery ? { subject: orrery.mark } : {}), probe: pin, rail: [min, maxPos],
     sync: update,
     enter() {
       if (!pulsar) {
@@ -188,6 +208,7 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
       for (const row of [back, front, behind, ahead, ...models]) row.frame(dt, reduced, x, snappedEnd, cells);
       const index = Math.round(fraction * (grid.length - 1));
       const h = Math.max(a[index]!, b[index]!, .42);
+      prism.mount.visible = !pulsar || current.instrument.inspecting;
       prism.set(grid.length === 1 ? .5 : fraction, Math.min(h, 2.64));
       progress = reduced ? 1 : clamp(progress + dt / .81);
       spread = start + (target - start) * settle(progress);

@@ -77,11 +77,11 @@ export function configure(store: AppStore, input: FrameInput, actions: PanelActi
         box.append(options("Example tables", ["Galton 1886", "PSR J0740+6620"], 0, (i) => { actions.click(); actions.leaveJourney(); store.useExampleTables(i ? "pulsar" : "galton"); }));
         const file = document.createElement("input");
         file.type = "file";
-        file.accept = ".csv,.json";
+        file.accept = ".csv,.tsv,.json,.npz";
         file.id = "local-table";
         file.hidden = true;
         file.onchange = () => { if (file.files?.[0]) actions.load(file.files[0]); file.value = ""; };
-        const choose = label("button", "Choose CSV or JSON", "select-file");
+        const choose = label("button", "Choose CSV, TSV, JSON or NPZ", "select-file");
         choose.onclick = () => file.click();
         box.append(file, choose);
         break;

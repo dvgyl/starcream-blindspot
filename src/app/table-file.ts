@@ -1,21 +1,61 @@
-import { userTablesPayload } from "../adapters/user-tables.ts";
+import { MAX_USER_TABLE_BYTES, numericColumns, parseCsv, userTablesPayload } from "../adapters/user-tables.ts";
+import type { UserTablesOptions } from "../adapters/user-tables.ts";
+import { readTransport } from "../checks/transport.ts";
+import { object } from "../evidence/normalize.ts";
 import { EVIDENCE_SCHEMA } from "../evidence/schema.ts";
 import { canonicalJson, utf8 } from "../exact/digest.ts";
-import { ExactError } from "../exact/errors.ts";
+import type { CanonicalValue } from "../exact/digest.ts";
+import { decodeUtf8Strict, parseLosslessJson } from "../exact/lossless-json.ts";
 import { userTablesView } from "./views.ts";
 import type { TablesView } from "./views.ts";
 
-export type PreparedTable =
+export interface FileOptions {
+  file: File;
+  matrix?: File;
+  columns?: number[];
+  thresholds?: string[];
+}
+
+export interface TableInfo {
+  columns?: ReturnType<typeof numericColumns>;
+  digests?: string[];
+  matrixFirst?: boolean;
+  needsMatrix?: boolean;
+}
+
+export type PreparedTable = TableInfo & (
   | { readonly status: "loaded"; readonly name: string; readonly document: Uint8Array; readonly view: TablesView }
-  | { readonly status: "error"; readonly name: string; readonly message: string };
+  | { readonly status: "error"; readonly name: string; readonly message: string }
+);
+
+export function preparePayload(name: string, payload: CanonicalValue): PreparedTable {
+  const document = utf8(canonicalJson({ schema: EVIDENCE_SCHEMA, kind: "transport", payload }));
+  readTransport(object(object(parseLosslessJson(document),"$").payload,"payload"));
+  return { status: "loaded", name, document, view: userTablesView(document, name) };
+}
 
 export function prepareTable(name: string, bytes: Uint8Array, format: "csv" | "json", thresholds?: readonly string[]): PreparedTable {
   try {
-    const payload = userTablesPayload(bytes, format, thresholds === undefined ? {} : { thresholds });
-    const document = utf8(canonicalJson({ schema: EVIDENCE_SCHEMA, kind: "transport", payload }));
-    return { status: "loaded", name, document, view: userTablesView(document, name) };
+    return preparePayload(name,userTablesPayload(bytes,format,thresholds === undefined ? {} : { thresholds }));
   } catch (error) {
-    const message = error instanceof ExactError ? error.message : String(error);
-    return { status: "error", name, message };
+    return { status: "error", name, message: error instanceof Error ? error.message : String(error) };
   }
+}
+
+export function prepareCsv(name: string, bytes: Uint8Array, options: UserTablesOptions, info: TableInfo) {
+  const data = parseCsv(decodeUtf8Strict(bytes,MAX_USER_TABLE_BYTES));
+  if (options.matrix === undefined && (!data.header[0] || data.header.slice(1).every(h => h && Number.isFinite(Number(h))))) {
+    info.matrixFirst = true;
+    throw new Error("Add the matching 1D table with X and weight columns.");
+  }
+  if (data.header.length === 2 && options.matrix === undefined) {
+    info.needsMatrix = true;
+    throw new Error("Add a joint matrix to compare its column sums with this 1D table.");
+  }
+  if (data.header.length > 3 && options.matrix === undefined) {
+    info.columns = numericColumns(data);
+    if (info.columns.length < 3) throw new Error("Select a file with at least three numeric columns.");
+    options = { ...options, columns: options.columns ?? info.columns.slice(0,3).map(c => c.index) };
+  }
+  return preparePayload(name,userTablesPayload(bytes,"csv",options));
 }

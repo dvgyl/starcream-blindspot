@@ -19,8 +19,8 @@ import { qcd } from "./qcd.ts";
 import { transport } from "./transport.ts";
 import { world } from "./world.ts";
 
-const pitch = { pulsar: 0.361, cosmology: 0.314, qcd: 0.317, tables: 0.38 };
-const yaw = { pulsar: 0.143, cosmology: -0.105, qcd: 0.115, tables: 0.168 };
+const pitch = { pulsar: 0.226, cosmology: 0.314, qcd: 0.317, tables: 0.38 };
+const yaw = { pulsar: 0.024, cosmology: -0.105, qcd: 0.115, tables: 0.168 };
 
 const mountRails: Builder = (root, optics, input) => {
   const view = input.view;
@@ -60,7 +60,7 @@ export async function createObservatory(
   const rail = new Group();
   scene.add(rail);
   const wheel = proofWheel(rail, optics);
-  const atlas = skyAtlas();
+  let atlas: ReturnType<typeof skyAtlas> | undefined;
 
   let current = initial;
   let day = Number(initial.instrument.daylight);
@@ -142,7 +142,7 @@ export async function createObservatory(
     const landing = 1 - ease(arrival);
     const span = (wide ? 11.6 : 8.84) + intro * (wide ? .95 : .45);
     const distance = Math.max(wide ? 13.36 : 13, span / (aspect * .554)) / focus.zoom;
-    const idle = reduced || drag ? 0 : (1 - intro) * (1 - inspection);
+    const idle = reduced || drag ? 0 : (1 - intro) * (1 - inspection) * (current.app.chamber === "pulsar" ? .35 : 1);
     const angle = focus.x * (1 - intro) + intro * (-.32 + .37 * Math.sin(.18 * t))
       + (.056 * drift.x + .047 * Math.sin(.31 * t)) * idle - .49 * arc - .42 * landing + .16 * swoop;
     const tilt = focus.y * (1 - intro) + intro * (.316 + .083 * Math.sin(.22 * t))
@@ -153,7 +153,8 @@ export async function createObservatory(
     camera.lookAt(target);
     const shift = wide ? -.051 * inspection * (1 - intro) : 0;
     room.animate(aspect, reduced ? 0 : Math.max(arc, swoop, landing));
-    const lift = wide ? .021 - .055 * intro : -.026 - .074 * inspection * (1 - intro);
+    const mobileLift = current.app.chamber === "pulsar" ? -.102 + .067 * intro : -.035;
+    const lift = wide ? .032 - .092 * intro : mobileLift - .074 * inspection * (1 - intro);
     camera.setViewOffset(width, height, width * shift, height * lift, width, height);
     camera.updateMatrixWorld();
   }
@@ -172,7 +173,7 @@ export async function createObservatory(
       return;
     }
     const p = project(obj);
-    const w = el === anchors.wheel ? (current.app.tampered ? 153 : 105) : 86;
+    const w = el === anchors.threshold ? 110 : el === anchors.wheel ? (current.app.tampered ? 153 : 105) : 86;
     const x = clamp(p.x, Math.min(w, width / 2), Math.max(width - w, width / 2));
     const y = clamp(p.y, 32, height - 37);
     const transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
@@ -188,7 +189,7 @@ export async function createObservatory(
     const reduced = current.instrument.reduced;
     if (current.journey?.atlas) {
       renderer.toneMappingExposure = 1;
-      atlas.render(renderer, width, height, ratio, current.journey, dt, reduced);
+      (atlas ??= skyAtlas()).render(renderer, width, height, current.journey, dt, reduced);
       if (!reduced) raf = requestAnimationFrame(draw);
       return;
     }
@@ -234,6 +235,7 @@ export async function createObservatory(
     if (shadow || moving || lighting || changing || wheelMotion) renderer.shadowMap.needsUpdate = true;
     shadow = pending = false;
     renderer.render(scene, camera);
+    pin(anchors.threshold, device.threshold, transition > .87 && !current.instrument.common);
     pin(anchors.wheel, wheel.anchor, wheel.root.visible);
     pin(anchors.subject, device.subject, transition > 0.87);
     pin(anchors.probe, device.probe, transition > 0.87);
@@ -358,7 +360,7 @@ export async function createObservatory(
     for (const instrument of new Set([device, previous, ...prepared.values()])) retire(instrument);
     prepared.clear();
     release(scene);
-    atlas.dispose();
+    atlas?.dispose();
     room.dispose();
     optics.dispose();
     renderer.dispose();
@@ -374,35 +376,18 @@ export async function createObservatory(
     setCamera();
     wheel.frame(initial, 1);
     device.frame(1, 0);
-    // Evidence can arrive during shader compilation. Prepare each available
-    // instrument once without waiting for a worker result or a network request.
-    function prepareInstruments() {
-      for (const chamber of ["pulsar", "cosmology", "qcd", "tables"] as const) {
-        if (chamber === initial.app.chamber && initial.view) continue;
-        if (chamber === "tables" && initial.app.userTables.status !== "example") continue;
-        const view = readView(chamber);
-        if (!view || prepared.has(view)) continue;
-        const app = { ...initial.app, chamber, verdicts: {} };
-        const input = { ...initial, app, view };
-        const spare = install(input);
-        if (chamber === initial.app.chamber) {
-          retire(device);
-          device = spare;
-          current = input;
-          device.frame(1,0);
-        }
+    await renderer.compileAsync(scene, camera);
+    // The active evidence can arrive while the first shaders compile.
+    if (!initial.view) {
+      const view = readView(initial.app.chamber);
+      if (view) {
+        retire(device);
+        current = { ...initial, view };
+        device = install(current);
+        device.frame(1, 0);
       }
     }
-    prepareInstruments();
-    await Promise.all([renderer.compileAsync(scene, camera), atlas.compile(renderer)]);
-    if (!initial.view) prepareInstruments();
-    atlas.prepare(renderer, width, height, ratio);
     room.backdrop(renderer, camera);
-    renderer.render(scene, camera);
-    for (const spare of prepared.values()) {
-      if (spare !== device) spare.root.removeFromParent();
-    }
-    renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     if (context.isContextLost()) throw new Error("WebGL context lost.");
     host.prepend(canvas);
@@ -426,7 +411,7 @@ export async function createObservatory(
 
   return {
     update(input) {
-      if (input.journey?.atlas && !current.journey?.atlas) atlas.reset();
+      if (input.journey?.atlas && !current.journey?.atlas) atlas?.reset();
       if (current.journey?.atlas && !input.journey?.atlas && current.journey.landing >= 0) arrival = 0;
       const swap = needsSwap(input, current);
       const change = input.app.chamber !== current.app.chamber;

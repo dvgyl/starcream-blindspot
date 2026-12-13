@@ -30,6 +30,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 1c1.5 8 3 9.5 11 11-8 1.5-9.5 3-11 11C10.5 15 9 13.5 1 12 9 10.5 10.5 9 12 1Z"/><circle cx="19.7" cy="4.5" r="1"/></svg>
           <span>Journey</span>
         </button>
+        <button id="check-csv">Check CSV</button>
       </div>
       <section id="mission" aria-label="Current task" hidden>
         <button id="chapter" aria-expanded="false" aria-controls="purpose"><span id="hook"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -46,10 +47,12 @@
         <button id="room-menu" aria-expanded="false" aria-controls="chambers"><span>Pulsar</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
         <button id="next-room" aria-label="Next chamber" title="Next chamber"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
       <nav id="chambers" aria-label="Chambers" class="flyout" hidden>
-        <button data-room="pulsar" aria-current="page">Pulsar</button>
-        <button data-room="cosmology">Dark energy</button>
-        <button data-room="qcd">Neutron star</button>
-        <button data-room="tables">Your tables</button>
+        <strong>Table audits</strong>
+        <button data-room="pulsar" aria-current="page">Pulsar (PSR J0740+6620)</button>
+        <button data-room="tables">Your tables (CSV / NPZ)</button>
+        <strong>More exact certificates</strong>
+        <button data-room="cosmology">Dark energy (DESI DR2)</button>
+        <button data-room="qcd">Dense matter (Neutron star)</button>
       </nav>
       </div>
       <div class="utility">
@@ -86,18 +89,22 @@
           <div class="atmosphere"></div>
           <div class="anchor" id="subject" hidden></div>
           <div class="anchor" id="probe" hidden></div>
+          <div class="anchor" id="threshold-marker" hidden>
+            <div class="cut-label">2.08 M☉ <span id="blue-tail"></span> <span id="gold-tail"></span></div>
+          </div>
           <div class="anchor" id="wheel" hidden>
             <div class="proof-unit">
               <div class="loupe" id="loupe" hidden></div>
-              <button class="proof-button" id="proof-action" title="Change one proof digit" aria-label="Turn the proof wheel">
+              <button class="proof-button" id="proof-action" title="Tamper 1 digit" aria-label="Tamper 1 digit">
                 <span class="odometer" id="wheel-value"></span>
-                <span class="proof-label"><svg viewBox="0 0 24 24"><path d="M19 9A8 8 0 1 0 19 16M19 4v6h-6"/></svg><span>Change one proof digit</span></span>
+                <span class="proof-label"><svg viewBox="0 0 24 24"><path d="M19 9A8 8 0 1 0 19 16M19 4v6h-6"/></svg><span>Tamper 1 digit</span></span>
               </button>
             </div>
           </div>
 
         </div>
         <div class="intro">
+          <p id="source-line"></p>
           <h1 id="title">Pulsar</h1>
           <p id="discovery"></p>
           <p id="indicator-note" hidden></p>
@@ -105,6 +112,8 @@
             <li><i class="series-mark" aria-hidden="true"></i><span></span></li>
             <li><i class="series-mark gold" aria-hidden="true"></i><span></span></li>
           </ul>
+          <p id="excess"></p>
+          <p id="audit-status" role="status"></p>
         </div>
         <aside id="adjustments" class="flyout" aria-label="Instrument" hidden>
           <header><h2 id="instrument-name">The missing weight</h2>
@@ -131,10 +140,10 @@
             </button>
             <button id="step-next" title="Next setting" aria-label="Next setting"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
           </div>
-          <button id="edit-shortcut" aria-label="Change one proof digit" title="Change one proof digit">
+          <button id="edit-shortcut" aria-label="Tamper 1 digit" title="Tamper 1 digit">
             <svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="7.5"/><path d="m12 12 3-3"/></svg>
           </button>
-          <button id="upload-shortcut" hidden aria-label="Choose CSV or JSON" title="Choose CSV or JSON"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 9l6-6 6 6M4 15v5h16v-5"/></svg></button>
+          <button id="upload-shortcut" hidden aria-label="Choose CSV, TSV, JSON or NPZ" title="Choose CSV, TSV, JSON or NPZ"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 9l6-6 6 6M4 15v5h16v-5"/></svg></button>
         </div>
         <button id="open-proof" aria-label="Open proof" aria-haspopup="dialog" aria-controls="workbench">
           <span>Proof</span><svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg>
@@ -162,14 +171,17 @@
         <button id="guide" popovertarget="route" aria-label="Chambers and verification status" title="Chambers and verification status">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>
         </button>
-        <button id="mode"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15v-4m5 4V8m5 7v-2"/></svg><span>Flat view</span></button>
         <button id="return" hidden aria-label="Return to the observatory"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </header>
       <h2 class="wordmark" id="opening" tabindex="-1" autofocus>starcream</h2>
-      <p id="tagline">Check whether published scientific tables agree.</p>
+      <div class="opening-copy">
+        <p id="tagline">Same star. Two archived tables. ~50% vs ~55% above 2.08 M☉.</p>
+        <div id="readiness" role="status"><span id="first-result"></span><span id="engines">Checking…</span></div>
+      </div>
       <div class="entry-actions">
-        <button id="embark">Begin journey <svg viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
-        <button id="explore">Explore</button>
+        <button id="explore">Inspect pulsar audit →</button>
+        <button id="check-table">Check your own table</button>
+        <button id="embark">Guided tour</button>
       </div>
       <nav id="route" popover aria-label="Explore a chamber">
         <p>Check published numbers with exact integers in your browser.</p>
@@ -189,7 +201,7 @@
           <svg viewBox="0 0 52 52"><path d="M4 39h44M8 35V25h5v10m5 0V15h5v20m6 0V9h5v26m5 0V20h5v15M9 43h34"/><circle cx="10" cy="17" r="2"/><path d="m7 14 8-5 8 1"/></svg>
           Your tables
         </button>
-        <div id="readiness" role="status"><span id="engines">Checking…</span><span id="first-result"></span></div>
+
       </nav>
     </dialog>
     <dialog id="atlas" aria-labelledby="atlas-name">

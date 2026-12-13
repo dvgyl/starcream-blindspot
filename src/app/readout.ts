@@ -60,20 +60,24 @@ export function readout(input: FrameInput): Readout {
   const tables = app.chamber === "tables";
   const local = app.userTables;
   const galton = isGalton(input);
-  if (local.status === "error" && tables) return plain("Your tables", "Check file", "Choose a CSV or JSON table.");
+  if (local.status === "error" && tables) return plain("Your tables", "Check file", "Choose CSV, TSV, JSON or NPZ.");
   const pulsar = !tables || (local.status === "example" && !galton);
-  const context = local.status !== "example" && tables ? local.name : galton ? "Galton · 1886" : "PSR J0740+6620";
+  const context = local.status !== "example" && tables ? local.name : galton ? "Galton · 1886" : "PSR J0740+6620 · Zenodo 4773599 (1,637 unique downloads)";
   const v = app.verdicts[i.common ? "detail" : "primary"];
   const result = v?.status === "done" && v.engines?.consensus !== "mismatch" ? v.result : undefined;
   const amount = result?.display[i.common ? "common_minimum_percent_lower" : "unmatched_percent_lower"];
   if (result === undefined || amount === undefined) return plain(context, "Checking…");
   const value = amount.replace(/^(\d+\.\d\d).*$/, "$1") + "%";
-  const note = pulsar ? "Two tables describe the same mass." : "";
+  const note = !pulsar || i.common ? "" : !tables && app.pulsarStage === "keep-dropped-bin"
+    ? "Bins restored · 0.72% still cannot match · excess above 2.08 M☉ disappears"
+    : !tables && app.pulsarStage === "mass-transfer"
+    ? "Weight preserved · 0% unmatched · both tables agree"
+    : "Above 2.08 M☉: 1D 49.73–50.66% vs 2D 54.57–55.71% (gap ≥ 3.91 pp)";
   const legend = i.common || input.journey?.board ? undefined : seriesNames(input);
   if (result.verdict === "fits") return { ...plain(context, "0%", "All weight matched", note), legend };
   if (i.common) return plain(context, value, "Common minimum", note);
   if (galton) {
     return { context, value, description: "Unmatched height counts", note: "Children and parent averages have different distributions.", legend, expected: true };
   }
-  return { ...plain(context, value, "Minimum unmatched weight", note), legend };
+  return { ...plain(context, value, "Share that cannot match", note), legend };
 }

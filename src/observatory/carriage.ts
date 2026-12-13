@@ -6,6 +6,7 @@ import { block, cylinder, fillet, group, HALF, instances, knurl, machine } from 
 
 export interface Apparatus {
   readonly root: Group;
+  readonly threshold?: Object3D;
   readonly subject?: Object3D;
   readonly probe?: Object3D;
   readonly rail?: [Object3D, Object3D];

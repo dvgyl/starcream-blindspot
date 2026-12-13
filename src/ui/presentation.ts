@@ -102,8 +102,10 @@ export function showWheel(input: FrameInput) {
   const button = control("proof-action");
   const loupe = el("loupe");
   const broken = v?.status === "done" && v.result.verdict === "check-failed" && v.engines?.consensus !== "mismatch" && app.tampered;
+  button.title = app.tampered ? "Restore proof digit" : "Tamper 1 digit";
+  button.setAttribute("aria-label",button.title);
   button.setAttribute("aria-pressed", String(app.tampered));
-  text(button.querySelector(".proof-label span")!, app.tampered ? "Restore proof digit" : "Change one proof digit");
+  text(button.querySelector(".proof-label span")!, app.tampered ? "Restore proof digit" : "Tamper 1 digit");
   el("wheel").classList.toggle("failed", broken);
   el("wheel-value").replaceChildren(reading ? digits(reading) : label("span", "Checking…"));
   loupe.hidden = !broken;

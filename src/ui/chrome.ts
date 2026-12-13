@@ -5,7 +5,7 @@ import type { ChamberId } from "../app/state.ts";
 import type { PanelActions } from "./controls.ts";
 import { control, el, label, text, titles } from "./presentation.ts";
 
-const names = { pulsar:"Pulsar",cosmology:"Dark energy",qcd:"Neutron star",tables:"Tables" };
+const names = { pulsar:"Pulsar",tables:"Your tables",cosmology:"Dark energy",qcd:"Dense matter" };
 const rooms = Object.keys(names) as ChamberId[];
 const stages = ["Released","Bins restored","Weight preserved"];
 const palettes = ["space","darkroom","daylight"] as const;
@@ -75,6 +75,19 @@ export function headline(input: FrameInput) {
   const tables = app.chamber === "tables";
   const r = readout(input);
   text(el("kicker"),r.context);
+  const pulsar = app.chamber === "pulsar";
+  text(el("source-line"),pulsar ? r.context : "");
+  text(el("excess"),pulsar && !i.common && app.pulsarStage === "official" && r.legend ? "Excess across 2.07–2.43 M☉ · bins 233–457" : "");
+  const audit = app.verdicts[app.tampered ? "fixture" : slot];
+  const status = audit?.status !== "done" ? audit?.status === "failed" ? "Check failed" : "Checking…"
+    : audit.engines?.consensus === "matched" ? "TS BigInt + Rust WASM · ✓ Engines agree"
+    : audit.engines?.consensus === "mismatch" ? "Engines disagree" : "TS BigInt only";
+  text(el("audit-status"),pulsar ? status + " · Tables only — published mass unchanged" : "");
+  if (view?.chamber === "pulsar") {
+    const stage = view.stages.find(s => s.id === app.pulsarStage)!;
+    text(el("blue-tail"),"● ~50%");
+    text(el("gold-tail"),"◆ ~" + Math.round(Number(stage.tailAt208Percent)) + "%");
+  }
   const title = el("title");
   const unit = r.value.endsWith("%") ? "%" : "";
   if (title.textContent !== r.value) {
@@ -95,7 +108,7 @@ export function headline(input: FrameInput) {
     if (!tables) {
       n = PULSAR_STAGES.indexOf(app.pulsarStage);
       count = 3;
-      name = stages[n]!;
+      name = (n + 1) + "/3 · " + stages[n]!;
     } else {
       n = Number(app.tablesExample === "pulsar");
       name = local.status === "example" ? n ? "Pulsar" : "Galton 1886" : "Local table";
@@ -119,7 +132,7 @@ export function headline(input: FrameInput) {
   control("upload-shortcut").hidden = !tables;
   const edit = control("edit-shortcut");
   edit.hidden = tables;
-  edit.title = app.tampered ? "Restore proof digit" : "Change one proof digit";
+  edit.title = app.tampered ? "Restore proof digit" : "Tamper 1 digit";
   edit.setAttribute("aria-label",edit.title);
   edit.setAttribute("aria-pressed",String(app.tampered));
   control("inspect-shortcut").setAttribute("aria-pressed",String(i.inspecting));
