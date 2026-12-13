@@ -113,12 +113,34 @@ const actions: ObservatoryActions = {
   },
 };
 
+async function afterVerdictPaint() {
+  // Give the verdict a frame even when the first paint was the page heading.
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const paint = "first-contentful-paint";
+  if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("paint")
+    || performance.getEntriesByName(paint, "paint").length) return;
+
+  // On a busy display the compositor can still be preparing the first frame.
+  await new Promise<void>(resolve => {
+    const observer = new PerformanceObserver(entries => {
+      if (entries.getEntriesByName(paint).length) finish();
+    });
+    // Some embedded browsers support the API but omit paint entries.
+    const timeout = window.setTimeout(finish, 1500);
+    function finish() {
+      window.clearTimeout(timeout);
+      observer.disconnect();
+      resolve();
+    }
+    observer.observe({ type: "paint", buffered: true });
+  });
+}
+
 async function start(input: FrameInput) {
   if (preparing || scene || preferFlat || input.app.verdicts.primary?.status !== "done") return;
   preparing = true;
   try {
-    // Give the browser a frame to paint the first verdict before it loads Three.js.
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await afterVerdictPaint();
     if (preferFlat) return;
     const { createObservatory } = await import("./observatory/index.ts");
     if (preferFlat) return;
