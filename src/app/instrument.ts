@@ -16,6 +16,7 @@ export interface Instrument {
 }
 
 export interface FrameInput {
+  readonly prologue?: boolean;
   readonly journey?: Journey;
   readonly app: AppState;
   readonly view: ChamberView | undefined;

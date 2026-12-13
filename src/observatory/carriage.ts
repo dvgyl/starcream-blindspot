@@ -10,6 +10,7 @@ export interface Apparatus {
   readonly probe?: Object3D;
   readonly rail?: [Object3D, Object3D];
   sync(input: FrameInput): void;
+  enter?(): void;
   drag?(index: number, position: number | undefined): void;
   frame(dt: number, t: number): boolean;
   dispose?(): void;

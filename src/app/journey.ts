@@ -4,10 +4,18 @@ import type { ChamberId } from "./state.ts";
 import { field, nearest, stellar } from "./observations.ts";
 
 export const destinations = ["Missing weight", "Dark energy", "Stellar core", "Balance lab"];
+export const chapters = [
+  ["The missing weight", "Find where two mass tables for the same pulsar disagree."],
+  ["Across zero", "See how a smoothness limit reverses the comparison in the DESI DR2 distance model."],
+  ["Inside a neutron star", "Test how the crust changes the density bracket when cₛ² ≤ 1/3."],
+  ["The last match", "Use the pulsar test on a height table, then balance the weights yourself."],
+] as const;
+export const flightSeconds = .92;
+
 export const tasks = [
-  ["Find bin 233", "The cut runs to bin 457", "Use the magnifier. Move the prism to bin 233 on the released table.", "inspect-shortcut"],
-  ["Restore the dropped bins", "0.72% still cannot match", "Use the right arrow to restore the bins.", "step-next"],
-  ["Preserve the weight", "All the weight fits", "Advance the repair lever one more step.", "step-next"],
+  ["Find bin 233", "Bins 233–457 have excess weight", "Use the magnifier. Move the prism to bin 233 on the released table.", "inspect-shortcut"],
+  ["Restore the dropped bins", "0.72% still has no match", "Use the right arrow to restore the bins.", "step-next"],
+  ["Preserve the weight", "The gap closed to 0%", "Advance the repair lever one more step.", "step-next"],
   ["Change one proof digit", "Short by 1 unit", "Turn the brass wheel. It changes the stored cut only.", "edit-shortcut"],
   ["Find the gate at z = 0.295", "Pantheon+ gate found", "Use the magnifier. Move the light to 0.295 with no slope cap.", "inspect-shortcut"],
   ["Set the slope cap to 2", "The needle crossed zero", "Keep Pantheon+ selected. Use the right arrow to set λ ≤ 2.", "step-next"],

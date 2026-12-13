@@ -170,7 +170,7 @@ Requirements:
 
 - Run every check in the worker. Keep the render loop at 60 frames per second during a check.
 - Show "Checking…" within one frame of an action.
-- Keep the first view usable before 3D assets load. Load heavy assets after the first verdict.
+- Keep the overview usable while the 3D assets load. Start the first verification in parallel.
 - The JavaScript bundle is about 58 kB (main) and 101 kB (worker) before 3D code. The four event files are 480 kB raw and 177 kB with gzip.
 
 ## 6. Accessibility
@@ -186,7 +186,7 @@ Requirements:
 
 The 3D layer is optional. The app must work without it.
 
-- If WebGL is not available, if the device reports low memory, or if the user selects "Flat view", show the flat view.
+- Use Flat view if WebGL 2 is unavailable or if the user selects Flat view.
 - The flat view uses the same store and shows the same controls, verdicts, scope badges and required lines.
 - `src/main.ts` is the current flat fallback. It renders controls into `#controls` and text into `#status`. The 3D layer renders into `#observatory`.
 - A WebGL context loss must not lose state. Switch to the flat view and keep the store.

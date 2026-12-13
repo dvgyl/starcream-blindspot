@@ -94,7 +94,10 @@
   #journey { font-size: 13px; gap: 5px; }
   #task { padding-inline: 14px; gap: 10px; max-width: 91vw; }
   #tokens button { width: 44px; font-size: 14px; }
-  [data-puzzle] #open-proof { bottom: calc(var(--air) + 122px); }
+  [data-puzzle] #open-proof {
+    bottom: calc(var(--air) + 122px);
+    background: radial-gradient(ellipse, var(--paper) 22%, transparent 73%);
+  }
   #hint { top: calc(100% + 4px); font-size: 13px; padding: 10px 16px; }
   [data-playing] #stage.inspecting #adjustments { top: 117px; max-height: calc(100svh - 222px); }
 }
@@ -134,4 +137,51 @@
   @keyframes chart-in { from { opacity: 0; translate: 0 9px; } }
   #task.won { animation: earned .55s ease-out; }
   @keyframes earned { from { scale: .96; box-shadow: 0 0 22px #ffce6a77; } }
+}
+
+#mission {
+  display: flex; align-items: center; max-width: 100%; text-align: center;
+  background: var(--frost); border: 1px solid var(--fine-glass); border-radius: 28px;
+}
+#chapter { flex: none; color: var(--gold); font: 13px var(--mono); gap: 7px; white-space: nowrap; padding-left: 17px; }
+#chapter::after { content:""; position:absolute; right:0; height:18px; border-right:1px solid var(--fine-glass); }
+#chapter svg { width: 14px; transition: rotate .24s; }
+#chapter[aria-expanded=true] svg { rotate: 180deg; }
+#mission #purpose { top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: min(340px,90vw); padding: 14px 19px; font-size: 14px; text-wrap: balance; color: var(--ink); }
+#task, #chapter { position: relative; }
+#task { min-width: 0; border: 1px solid transparent; }
+#task svg { flex-shrink: 0; }
+#task-copy { text-wrap: balance; }
+#task i b { height: 6px; width: 6px; border-radius: 1px; transform: rotate(45deg); }
+#task i { gap: 7px; }
+#task.won { border-color: var(--gold); }
+#task.won i .now { outline: 1px solid var(--gold); }
+#finish-proof { color: var(--gold); background: #090d18ee; border-radius: 25px; font-size: 14px; white-space: nowrap; }
+#atlas.complete footer:has(#finish-proof:not([hidden])) { flex-wrap: wrap; flex-direction: row; width: 100%; gap: 12px; }
+@media (min-width:820px) {
+  #mission { max-width: 45vw; }
+  [data-playing] #observatory .atmosphere::after { content:""; position:absolute; inset:0 12% 78%; background:radial-gradient(ellipse at top,#020712ed 0 36%,transparent 70%); }
+  [data-playing][data-light="day"] #observatory .atmosphere::after { background:radial-gradient(ellipse at top,#f3ede2f5 0 38%,transparent 71%); }
+}
+@media (max-width:819px) {
+  [data-playing] .mast { top: 10px; }
+  #mission { max-width: 91vw; }
+  #chapter { font-size: 11px; padding: 0 9px 0 13px; gap: 3px; }
+  #task { font-size: 13px; gap: 9px; padding: 0 10px; }
+  [data-playing] .intro { top: 19%; }
+  [data-playing]:has(#purpose:not([hidden])) .intro { visibility: hidden; }
+  [data-playing] h1 { font-size: 37px; }
+  [data-playing] #stage.inspecting #adjustments { top: 144px; max-height: calc(100svh - 290px); }
+  [data-playing]:has(#hint:not([hidden])) #stage.inspecting .inspection-hint { display:none; }
+  [data-playing]:has(#hint:not([hidden])) #stage.inspecting #adjustments { top: 198px; max-height: calc(100svh - 320px); }
+  #atlas.complete footer:has(#finish-proof:not([hidden])) { gap: 1px 9px; }
+  #atlas.complete #begin { font-size: 13px; padding: 0 11px; gap: 6px; }
+  #atlas.complete #finish-proof { font-size: 13px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #task.won i .now { animation: seal .77s cubic-bezier(.17,.86,.42,1.36); }
+  @keyframes seal {
+    0% { transform: translateY(-7px) scale(2.6) rotate(-225deg); box-shadow: 0 0 14px 4px #ffa739; }
+    65% { transform: scale(.8) rotate(45deg); }
+  }
 }

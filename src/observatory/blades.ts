@@ -28,7 +28,7 @@ const face = /* glsl */ `
     float seed = fract(ordinal * .6180339887);
     float bevel = 1.-smoothstep(.004, .025+fwidth(coord.x)*.27, min(coord.x,1.-coord.x));
     float grain = .88 + .12*cos(ordinal*2.09);
-    float refraction = .6+.4*cos(h*2.4 + x*1.87 + v.x);
+    float refraction = .6+.4*cos(h*2.4 + x*1.87 + v.x + .84*sin(.71*t+x));
     float lines = pow(max(0.,sin(x*3.8+h*.67+v.x*5.)),18.);
     float reflection = .11 + .42*refraction + .36*lines;
     float b = .019 + .56*y*y + .19*pow(1.-y,6.);
@@ -37,7 +37,7 @@ const face = /* glsl */ `
     float side = abs(n.x);
     float flint = smoothstep(.97,.999,cos(.82*t + ordinal*5.13));
     float rim = .43*side + .33*bevel + fresnel*.47;
-    float strip = pow(max(0.,sin(1.8*x-.72*h+v.x*1.6)),8.);
+    float strip = pow(max(0.,sin(1.8*x-.72*h+v.x*1.6-.55*t)),8.);
     vec3 spectrum = mix(vec3(.35,.65,1.),vec3(1.,.81,.51),seed);
     float connected = smoothstep(prism-.025,prism+.025,x)*(1.-smoothstep(cut-.025,cut+.025,x));
     vec3 color = tint * b * grain * (.32+.75*reflection + .34*connected) * (1.+.27*day);
@@ -61,13 +61,16 @@ const face = /* glsl */ `
 
 const blade = /* glsl */ `
   attribute float weight, previous, indexOfCell;
-  uniform float phase;
+  uniform float phase, growth;
   varying vec3 world, normalWorld;
   varying vec2 coord;
   varying float level, ordinal;
   void main() {
     vec3 q = position;
-    float height = mix(previous,weight,phase);
+    float delay = .44 * clamp(instanceMatrix[3].x / 6.35 + .5,0.,1.);
+    float u = smoothstep(delay,delay+.56,phase);
+    float height = mix(previous,weight,u) * mix(1.,u,growth);
+    height *= 1. + .19*sin(3.14159*u);
     q.y = (q.y + .5) * height;
     vec4 p = modelMatrix * instanceMatrix * vec4(q,1.);
     world = p.xyz;
@@ -99,7 +102,7 @@ export function blades(parent: Group, o: Optics, kit: Kit, options: {
   const u = {
     tint: { value: new Color(tint) }, day: o.day, t: o.time,
     prism: { value: 0 }, cut: { value: 0 }, cells: { value: 0 },
-    clearGlass: { value: clear }, thin: { value: dense ? 1 : 0 }, phase: { value: 1 },
+    clearGlass: { value: clear }, thin: { value: dense ? 1 : 0 }, phase: { value: 1 }, growth: { value: 0 },
     band: { value: bands ? 1 : 0 },
   };
   const mat = kit.keep(new ShaderMaterial({
@@ -126,7 +129,12 @@ export function blades(parent: Group, o: Optics, kit: Kit, options: {
   let travel = 1;
   return {
     mesh,
+    grow() {
+      u.growth.value = 1;
+      travel = 0;
+    },
     set(next: readonly number[]) {
+      u.growth.value = 0;
       for (let i = 0; i < count; ++i) {
         const from = previous.getX(i);
         previous.setX(i, from + (current.getX(i) - from) * u.phase.value);
@@ -136,7 +144,7 @@ export function blades(parent: Group, o: Optics, kit: Kit, options: {
       travel = 0;
     },
     frame(dt: number, reduced: boolean, prism: number, end: number, cells: number) {
-      travel = reduced ? 1 : Math.min(1, travel + dt / .57);
+      travel = reduced ? 1 : Math.min(1, travel + dt / (u.growth.value ? 1.67 : 1.07));
       u.phase.value = ease(travel);
       u.prism.value = prism;
       u.cut.value = end;
@@ -158,13 +166,14 @@ export function streams(parent: Group, o: Optics, kit: Kit) {
       varying float gain;
       uniform float t,start,strength;
       void main() {
-        float a = fract((t-start)*(.51+setting.y*.28)+setting.x);
+        float a = fract((t-start)*(.73+setting.y*.42)+setting.x);
         vec3 p = mix(position,destination,a);
-        p.y += sin(a*3.141593)*(.19+.47*setting.z);
+        p.y += sin(a*3.141593)*(.22+.59*setting.z);
         vec4 view = modelViewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*view;
-        gl_PointSize = max(1., (31.+31.*setting.z)/(-view.z));
-        gain = strength * (.31+.69*setting.z) * sin(a*3.141593);
+        gl_PointSize = max(1.6, (39.+45.*setting.z)/(-view.z));
+        float surge = pow(.5+.5*cos(position.x*4.3-4.8*t),6.);
+        gain = strength * (.29+.71*setting.z) * sin(a*3.141593) * (.54+1.8*surge);
       }`,
     fragmentShader: /* glsl */ `
       varying float gain;
@@ -208,7 +217,7 @@ export function streams(parent: Group, o: Optics, kit: Kit) {
     },
     frame(reduced: boolean, show: boolean) {
       const age = o.time.value - u.start.value;
-      u.strength.value = (show ? .68 : .28) + (reduced ? 0 : .4 * Math.exp(-age * 1.4));
+      u.strength.value = (show ? .88 : .22) + (reduced ? 0 : .4 * Math.exp(-age * 1.4));
     },
   };
 }

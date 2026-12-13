@@ -59,7 +59,7 @@ const sky = /* glsl */ `
     float nebula = density*smoothstep(.39,.76,clouds*.53 + detail*.39 + fine*.25);
     vec3 skyColor = vec3(.0012,.0022,.0059);
     skyColor += vec3(.003,.006,.014)*clouds;
-    skyColor += mix(vec3(.008,.032,.069),vec3(.073,.044,.052),smoothstep(.29,.82,detail))*nebula;
+    skyColor += mix(vec3(.014,.068,.18),vec3(.167,.077,.071),smoothstep(.29,.82,detail))*nebula;
     skyColor *= .87+.21*detail;
     skyColor += .43*starLayer(p,159.,.065+.26*nebula,.72);
     skyColor += .98*starLayer(p+142.5,61.4,.14,1.04);
@@ -82,12 +82,12 @@ const sky = /* glsl */ `
 
     // A sphere extends below the image. The chord length gives the
     // optical depth of the atmosphere along a ray through the limb.
-    float radius = 2.41;
-    vec2 planet = p - vec2(.216*scale.x, -radius+.077);
+    float radius = 2.07;
+    vec2 planet = p - vec2(.205*scale.x, -radius+.126);
     float r = length(planet);
     float h = r-radius;
     float angle = atan(planet.x,planet.y);
-    float solarAngle = .133*scale.x/radius;
+    float solarAngle = .183*scale.x/radius;
     float azimuth = angle - solarAngle;
     float intensity = exp(-abs(azimuth)*4.1);
     if (h<0.) {

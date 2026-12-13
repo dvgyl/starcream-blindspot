@@ -1,5 +1,5 @@
 import {
-  CircleGeometry, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, RGBAFormat, ShaderMaterial, SphereGeometry,
+  AdditiveBlending, BackSide, CircleGeometry, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, RGBAFormat, ShaderMaterial, SphereGeometry,
 } from "three";
 import type { Group } from "three";
 import type { Columns, ProfileColumn } from "../app/views.ts";
@@ -80,6 +80,8 @@ const plasma = /* glsl */ `
     if(face<.5) {
       if(local.z > cut) discard;
       vec3 q=normalize(local);
+      float spin = t*.21;
+      q.xz = mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*q.xz;
       float a = turbulence(q*4.36 + vec3(.0,.01*t,.0));
       float web = turbulence(q*18.2 + a*.96);
       float bubbles = noise(q*124.);
@@ -114,7 +116,9 @@ const plasma = /* glsl */ `
       c = mix(c,vec3(.91,.38,.054),smoothstep(.14,.48,pressure));
       c = mix(c,vec3(3.56,1.62,.41),core);
       c += vec3(1.2,.85,.42)*max(0.,pressure-.44)*4.9;
-      c *= layer*(.81+.41*curl);
+      float ripple = .5+.5*cos(33.*pressure - t*2.3 + curl);
+      c *= layer*(.77+.41*curl+.18*ripple);
+      c += vec3(.18,.42,.64)*pow(ripple,6.)*band;
       c += vec3(.28,.49,.6)*band*(.48+.25*mass);
       c += vec3(.15,.66,.98)*pow(disk,21.) + vec3(.72,1.32,1.5)*smoothstep(.977,.999,disk);
       c += vec3(.022,.08,.135)*rim;
@@ -144,6 +148,18 @@ export function star(parent: Group, o: Optics, kit: Kit, initial: Profile) {
   kit.halo(mark,0xffe5a1,.67,.24,.24,[0,0,.022]);
   const halo = kit.halo(parent,0x61ceff,.49,4.44,4.44,[0,0,-.08]);
   halo.rotation.x = -.28;
+  const corona = kit.keep(new ShaderMaterial({
+    vertexShader: stellarVertex,
+    fragmentShader: `
+      varying vec3 world,n;
+      void main(){
+        float limb = abs(dot(normalize(n),normalize(cameraPosition-world)));
+        gl_FragColor = vec4(.22,.75,1.,.62*pow(limb,8.));
+        ${finish}
+      }`,
+    transparent: true, depthWrite: false, side: BackSide, blending: AdditiveBlending,
+  }));
+  part(frame, new SphereGeometry(1.077,80,52),corona);
   return {
     frame,
     update(profile: Profile) {

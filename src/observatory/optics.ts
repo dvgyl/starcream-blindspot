@@ -136,9 +136,10 @@ export class Optics {
     const mat = this.keep(new MeshStandardMaterial({ color: 0xffffff, metalness: 0.12, roughness: 0.71, envMapIntensity: 0.24 }));
     mat.onBeforeCompile = (s) => {
       s.uniforms.uDay = this.day;
+      s.uniforms.uClock = this.time;
       s.uniforms.uStone = { value: this.maps.finish };
       s.vertexShader = "varying vec3 vBench;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vBench=position;");
-      s.fragmentShader = "uniform float uDay; uniform sampler2D uStone; varying vec3 vBench;\n" + s.fragmentShader;
+      s.fragmentShader = "uniform float uDay,uClock; uniform sampler2D uStone; varying vec3 vBench;\n" + s.fragmentShader;
       s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", [
         "#include <color_fragment>",
         "vec2 p = vBench.xz;",
@@ -154,8 +155,8 @@ export class Optics {
         "float sun = smoothstep(-1.4,1.2,p.x-p.y*0.96+uDay*8.-1.45);",
         "float shade = smoothstep(0.06,0.13,abs(fract((p.x-0.96*p.y)*0.44+uDay*2.4)-0.34));",
         "float mask = smoothstep(0.2,0.83,p.y)*(1.-smoothstep(1.05,3.45,p.y))*(1.-smoothstep(2.8,4.2,abs(p.x)));",
-        "float fold = p.x*2.8 + p.y*1.75 + 0.74*sin(p.x*2.1 - p.y*0.6);",
-        "float line = length((p-vec2(1.76,1.61))*vec2(1.0,1.56))-1.08+sin(fold)*.019;",
+        "float fold = p.x*2.8 + p.y*1.75 + 0.74*sin(p.x*2.1 - p.y*0.6 + uClock*.69);",
+        "float line = length((p-vec2(1.76,1.61))*vec2(1.0,1.56))-1.08+sin(fold)*.064 + .074*sin(uClock*.72);",
         "float caustic = (0.008/(0.012+abs(line)) + .004/(.011+abs(line+.094)))*smoothstep(.3,.85,sin(fold*2.1));",
         "outgoingLight *= mix(0.57,1.05+0.48*shade,sun);",
         "vec2 rail = max(abs(p) - vec2(3.53,.98), 0.);",
@@ -173,13 +174,13 @@ export class Optics {
 
   crown(tint: number, opacity: number) {
     return this.keep(new ShaderMaterial({
-      uniforms: { uTint: { value: new Color(tint) }, uOpacity: { value: opacity }, uDay: this.day },
+      uniforms: { uTint: { value: new Color(tint) }, uOpacity: { value: opacity }, uClock: this.time, uDay: this.day },
       vertexShader: surface,
       fragmentShader: [
-        "uniform vec3 uTint; uniform float uOpacity,uDay; varying vec3 vWorld,vN;",
+        "uniform vec3 uTint; uniform float uOpacity,uDay,uClock; varying vec3 vWorld,vN;",
         "void main(){",
         "vec3 n=normalize(vN); vec3 v=normalize(cameraPosition-vWorld);",
-        "vec3 r=reflect(-v,n);",
+        "vec3 r=reflect(-v,n); r.x+=.055*sin(uClock*.87+vWorld.y*3.);",
         "float f=0.042+0.958*pow(1.-abs(dot(v,n)),5.);",
         "float strip=pow(max(0.,1.-abs(r.x-0.38)),18.)+pow(max(0.,1.-abs(r.x+0.72)),28.);",
         "float sun=pow(max(0.,dot(r,normalize(vec3(0.57,0.69,-0.54)))),35.);",

@@ -1,4 +1,5 @@
 import "./ui/site.css";
+import "./ui/prologue.css";
 import { detent } from "./app/journey.ts";
 import { createAppStore, tamperAvailable } from "./app/state.ts";
 import type { ChamberId } from "./app/state.ts";
@@ -8,7 +9,7 @@ import type { Observations } from "./app/observations.ts";
 import { EVENT_MANIFEST } from "./evidence/manifest.ts";
 import { VerifyClient, browserWorkerFactory } from "./worker/client.ts";
 import { Foley } from "./observatory/foley.ts";
-import { flat as showDiagram } from "./ui/flat.ts";
+import { flat as showDiagram, probeAt } from "./ui/flat.ts";
 import { inspect } from "./ui/inspection.ts";
 import { flyout, headline, shortcuts } from "./ui/chrome.ts";
 import { advance, configure } from "./ui/controls.ts";
@@ -23,7 +24,8 @@ const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const root = document.documentElement;
 const stage = el("stage");
 const anchors = { wheel: el("wheel"), subject: el("subject"), probe: el("probe") };
-const lowMemory = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 2;
+const prologue = el<HTMLDialogElement>("prologue");
+prologue.showModal();
 
 function preference(key: string, value?: string) {
   try {
@@ -32,7 +34,7 @@ function preference(key: string, value?: string) {
   } catch { return null; }
 }
 
-let preferFlat = lowMemory || preference("flat") === "true";
+let preferFlat = preference("flat") === "true";
 let instrument: Instrument = {
   space: (preference("environment") ?? "space") === "space", daylight: preference("environment") === "daylight", reduced: motion.matches, probe: 233 / 499,
   common: false, inspecting: false, slope: 0, bracket: "variable", star: "heavy",
@@ -43,7 +45,7 @@ let last: FrameInput | undefined;
 let supplement: Observations | undefined;
 
 function frame(): FrameInput {
-  return { journey: game.state, app: store.getState(), view: store.view(), instrument, observations: supplement };
+  return { prologue: prologue.open, journey: game.state, app: store.getState(), view: store.view(), instrument, observations: supplement };
 }
 
 function notice(message = "") {
@@ -66,6 +68,7 @@ const panel: PanelActions = {
   snap(probe) { return detent(frame(), probe); },
   leaveJourney() { if (game.state.step >= 0 || game.state.atlas) game.exit(); },
   load(file) {
+    if (prologue.open) dismiss();
     panel.leaveJourney();
     notice();
     flyout();
@@ -113,43 +116,40 @@ const actions: ObservatoryActions = {
   },
 };
 
-async function afterVerdictPaint() {
-  // Give the verdict a frame even when the first paint was the page heading.
-  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  const paint = "first-contentful-paint";
-  if (!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("paint")
-    || performance.getEntriesByName(paint, "paint").length) return;
-
-  // On a busy display the compositor can still be preparing the first frame.
-  await new Promise<void>(resolve => {
-    const observer = new PerformanceObserver(entries => {
-      if (entries.getEntriesByName(paint).length) finish();
-    });
-    // Some embedded browsers support the API but omit paint entries.
-    const timeout = window.setTimeout(finish, 1500);
-    function finish() {
-      window.clearTimeout(timeout);
-      observer.disconnect();
-      resolve();
-    }
-    observer.observe({ type: "paint", buffered: true });
-  });
-}
-
-async function start(input: FrameInput) {
-  if (preparing || scene || preferFlat || input.app.verdicts.primary?.status !== "done") return;
+async function start() {
+  if (preparing || scene || preferFlat) return;
   preparing = true;
   try {
-    await afterVerdictPaint();
-    if (preferFlat) return;
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+    if (!context) throw new Error("WebGL 2 is unavailable. Flat view is active.");
     const { createObservatory } = await import("./observatory/index.ts");
-    if (preferFlat) return;
-    scene = await createObservatory(el("observatory"), anchors, frame(), actions, store.view);
+    if (preferFlat) {
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      return;
+    }
+    scene = await createObservatory(canvas, context, el("observatory"), anchors, frame(), actions, store.view);
     if (preferFlat) { scene.dispose(); scene = undefined; }
     render();
   } catch (error) {
     actions.lost(error instanceof Error ? error.message : "The 3D view is unavailable.");
   } finally { preparing = false; }
+}
+
+function readiness(input: FrameInput) {
+  const v = input.app.verdicts.primary;
+  const status = el("readiness");
+  const ready = v?.status === "done" && v.engines?.consensus === "matched";
+  status.classList.toggle("ready", ready);
+  control("guide").classList.toggle("ready", ready);
+  const size = ready && v.engines?.wasmBytes ? (v.engines.wasmBytes/1000).toFixed(1) + " kB " : "";
+  text(el("engines"), ready ? "TypeScript BigInt + " + size + "Rust WASM ready"
+    : v?.status === "failed" ? "The check failed."
+    : v?.status === "done" ? v.engines?.consensus === "mismatch" ? "The engines disagree." : "TypeScript BigInt only"
+    : !input.view && !el("notice").hidden ? el("notice").textContent! : "Checking the numbers in this browser…");
+  const amount = ready && v.result.display.unmatched_percent_lower;
+  text(el("first-result"), ready && input.app.chamber === "pulsar" && !input.app.imported && amount
+    ? amount.replace(/^(\d+\.\d\d).*$/, "$1") + "% unmatched" : ready ? "Engines agree" : "");
 }
 
 const game = journey(store, sound, {
@@ -162,7 +162,8 @@ function render() {
   let input = frame();
   if (game.record(input) !== input.journey) input = frame();
   const { app } = input;
-  const flat = !scene;
+  const flat = preferFlat;
+  if (prologue.open) readiness(input);
   if (last?.app === app && last.journey === input.journey && last.observations === supplement && last.instrument.probe !== instrument.probe
     && last.instrument.inspecting === instrument.inspecting && last.instrument.common === instrument.common) {
     inspect(input, panel);
@@ -173,7 +174,7 @@ function render() {
   }
   root.dataset.environment = instrument.space ? "space" : instrument.daylight ? "daylight" : "darkroom";
   root.dataset.light = instrument.daylight ? "day" : "dark";
-  root.dataset.view = flat ? "flat" : "3d";
+  root.dataset.view = flat ? "flat" : scene ? "3d" : "loading";
   root.dataset.room = app.chamber;
   stage.setAttribute("data-room", app.chamber);
   root.querySelectorAll<HTMLButtonElement>("#chambers button").forEach((b) => {
@@ -181,6 +182,7 @@ function render() {
     else b.removeAttribute("aria-current");
   });
   const nextMode = preferFlat ? "3D view" : "Flat view";
+  text(control("mode").querySelector("span")!, nextMode);
   control("flat").setAttribute("aria-pressed", String(preferFlat));
   control("flat").setAttribute("aria-label", nextMode);
   control("flat").title = nextMode;
@@ -211,10 +213,36 @@ function render() {
   inspect(input, panel);
   scene?.update(input);
   last = input;
-  if (flat) void start(input);
+  if (!flat && !scene) void start();
 }
 
-control("flat").onclick = () => {
+function dismiss() {
+  el("route").hidePopover();
+  prologue.close();
+  delete root.dataset.prologue;
+  render();
+  control("overview").focus({ preventScroll: true });
+}
+control("overview").onclick = () => {
+  flyout();
+  window.scrollTo({top: 0, behavior: "instant"});
+  root.dataset.prologue = "";
+  control("return").hidden = false;
+  prologue.showModal();
+  render();
+};
+prologue.oncancel = e => { e.preventDefault(); dismiss(); };
+control("return").onclick = dismiss;
+control("embark").onclick = () => {
+  dismiss();
+  sound.travel();
+  game.begin();
+};
+control("explore").onclick = () => { dismiss(); actions.select("pulsar"); };
+el("route").querySelectorAll<HTMLButtonElement>("button").forEach(button => {
+  button.onclick = () => { dismiss(); actions.select(button.dataset.room as ChamberId); };
+});
+control("mode").onclick = control("flat").onclick = () => {
   flyout();
   preferFlat = !preferFlat;
   preference("flat", String(preferFlat));
@@ -234,13 +262,28 @@ control("sound").onclick = () => {
   control("sound").setAttribute("aria-label", title);
   control("sound").title = title;
 };
-el("flat-panel").addEventListener("pointerdown", (e) => {
-  const plot = el("flat-panel").querySelector("svg");
+const plate = el("flat-panel");
+function readPlate(e: PointerEvent) {
+  const plot = plate.querySelector("svg");
   if (!plot) return;
   const transform = plot.getScreenCTM();
   if (!transform) return;
   const p = new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse());
-  actions.inspect(Math.min(1,Math.max(0,(p.x - 44)/632)));
+  const probe = probeAt(frame(),p.x,p.y);
+  if (game.state.board) actions.inspect(probe);
+  else panel.set({ probe: panel.snap(probe) });
+}
+plate.addEventListener("pointerdown", e => {
+  if (e.button || !e.isPrimary) return;
+  if (!game.state.board) plate.setPointerCapture(e.pointerId);
+  readPlate(e);
+});
+plate.addEventListener("pointermove",e => {
+  if (plate.hasPointerCapture(e.pointerId)) readPlate(e);
+});
+// Keep the plot in place for the entire drag. Open the reading on release.
+plate.addEventListener("pointerup", e => {
+  if (plate.hasPointerCapture(e.pointerId)) actions.inspect(instrument.probe);
 });
 control("zoom-in").onclick = () => scene?.zoom(0.11);
 control("zoom-out").onclick = () => scene?.zoom(-0.11);
@@ -251,18 +294,19 @@ el("chambers").querySelectorAll<HTMLButtonElement>("button").forEach((button) =>
   button.onclick = () => { notice(); actions.select(button.dataset.room as ChamberId); };
 });
 
-store.subscribe(render);
 const files: Record<string, Uint8Array> = {};
 void Promise.allSettled(EVENT_MANIFEST.map(async ({ name, path }) => {
   const r = await fetch(path);
   if (!r.ok) throw new Error("Cannot load the pinned evidence.");
   files[name] = new Uint8Array(await r.arrayBuffer());
 })).then((responses) => {
-  store.loadFiles(files);
   if (responses.some(r => r.status === "rejected")) notice("A pinned record is unavailable. Reload the page.");
+  store.loadFiles(files);
 });
 void fetch(OBSERVATIONS.path).then(async r => {
   if (!r.ok) throw new Error();
   supplement = observations(new Uint8Array(await r.arrayBuffer()));
   render();
 }).catch(() => notice("The additional research records are unavailable. The original checks still run."));
+
+store.subscribe(render);

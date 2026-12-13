@@ -5,7 +5,7 @@ import type { QcdView } from "../app/views.ts";
 import { tracks } from "./carriage.ts";
 import type { Apparatus } from "./carriage.ts";
 import { caliper, Kit, slider, surround } from "./fixtures.ts";
-import { clamp, ease } from "./motion.ts";
+import { clamp, ease, settle } from "./motion.ts";
 import type { Optics } from "./optics.ts";
 import { ball, block, cylinder, fillet, group, HALF, instances, knurl, machine, ring, rod, TAU } from "./parts.ts";
 import { ribbon } from "./ribbon.ts";
@@ -123,6 +123,12 @@ export function qcd(root: Group, o: Optics, first: FrameInput, view: QcdView): A
   for (const s of [-1,1]) block(root,o.brass,[.152,.178,.354],[s*1.592,.47,1.087],.024);
   const gauge = caliper(root,o,[-.866,.003,2.21],3.28);
   for (const s of [-1,1]) block(gauge.rack,o.inlay,[.013,.008,.434],[s*1.38,.283,-.016]);
+  const ghosts = [-1,1].map(s => {
+    const ghost = group(gauge.rack,1.38*s,0,0);
+    block(ghost,o.glass,[.21,.35,.39],[.106*s,.46,.018],.022);
+    block(ghost,o.amber,[.053,.439,.14],[.027*s,.52,-.194]);
+    return ghost;
+  });
   const reading = group(gauge.rack,0,.149,.49);
   const surface = group(mount,-2.483,.686,-.508);
   let aperture = data.profile.r_km[data.index]! / data.radius;
@@ -134,11 +140,13 @@ export function qcd(root: Group, o: Optics, first: FrameInput, view: QcdView): A
     const length = previous.hi - previous.lo;
     const a = (bracket.lo-previous.lo)/length;
     const b = (bracket.hi-previous.lo)/length;
-    const p = ease(progress);
+    const p = settle(progress, .096);
+    for (const ghost of ghosts) ghost.visible = p > .1;
     gauge.set(a*p,1-(1-b)*p);
   };
   return {
     root, subject: surface, probe: reading, rail: [left,right],
+    enter() { progress = -.68; },
     sync(f) {
       const next = stellar(f)!;
       if (data.bracket !== next.bracket) progress = 0;
@@ -151,19 +159,19 @@ export function qcd(root: Group, o: Optics, first: FrameInput, view: QcdView): A
       data = next;
       current = f;
     },
-    frame(dt) {
+    frame(dt,t) {
       const { profile, index } = data;
       const target = profile.r_km[index]! / data.radius;
       const reduced = current.instrument.reduced;
       const moving = progress < 1 || Math.abs(aperture-target) > .0001 || massTime < 1;
-      progress = reduced ? 1 : clamp(progress + dt/.72);
+      progress = reduced ? 1 : Math.min(1,progress + dt/1.12);
       massTime = reduced ? 1 : clamp(massTime + dt/.51);
       radius = previousRadius + ease(massTime)*(data.radius-previousRadius);
-      aperture += (target-aperture)*(reduced ? 1 : 1-Math.exp(-dt*26));
+      aperture += (target-aperture)*(reduced ? 1 : 1-Math.exp(-dt*10));
       sphere.frame.scale.setScalar(radius*perKm);
       sphere.slice(aperture);
-      middle.rotation.z = -.59+aperture*.36;
-      inner.rotation.z = -.75-aperture*.42;
+      middle.rotation.z = -.59+aperture*.36+.19*Math.sin(t*.49);
+      inner.rotation.z = -.75-aperture*.42+.133*Math.cos(t*.68);
       knob.position.x = (aperture-.5)*2.882;
       const n = Math.round(aperture*(profile.r_km.length-1));
       panelsOnBench.inspect(aperture,profile.P_MeV_fm3[n]!);

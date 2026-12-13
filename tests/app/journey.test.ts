@@ -12,6 +12,7 @@ import { createAppStore, INITIAL_STATE } from "../../src/app/state.ts";
 import { solveTransport } from "../../src/checks/transport.ts";
 import { EVENT_MANIFEST } from "../../src/evidence/manifest.ts";
 import { fromInteger } from "../../src/exact/rational.ts";
+import { probeAt } from "../../src/ui/flat.ts";
 import { VerifyClient } from "../../src/worker/client.ts";
 import { fakeFactory } from "../fake-worker.ts";
 import { ROOT } from "../helpers.ts";
@@ -102,6 +103,34 @@ describe("guided observations", () => {
         expect(achieved(active, step)).toBe(false);
       }
     }
+    store.dispose();
+  });
+
+  it("selects the same profile samples on the radial section and the pressure plot", () => {
+    const store = storeWithFiles();
+    const f: FrameInput = {
+      app: { ...INITIAL_STATE, chamber: "qcd" }, view: store.view("qcd"), instrument, observations: data,
+    };
+    for (const u of [0,.2,.5,.9,1]) {
+      expect(probeAt(f,161,179+108*u)).toBe(probeAt(f,319+357*u,100));
+    }
+    expect(probeAt(f,161,179)).toBe(0);
+    expect(probeAt(f,269,179)).toBe(1);
+    store.dispose();
+  });
+
+  it("maps the potential plot back to redshift when the field decreases", () => {
+    const store = storeWithFiles();
+    const f: FrameInput = {
+      app: { ...INITIAL_STATE, chamber: "cosmology", cosmoCatalog: "Pantheon" },
+      view: store.view("cosmology"), instrument: { ...instrument, slope: 2 }, observations: data,
+    };
+    const low = probeAt(f,202,240);
+    const high = probeAt(f,518,240);
+    expect(low).toBeGreaterThan(0);
+    expect(low).toBeLessThan(high);
+    expect(high).toBeLessThan(1);
+    expect(probeAt(f,202,100)).toBe(.25);
     store.dispose();
   });
 

@@ -7,7 +7,7 @@ import type { Kit } from "./fixtures.ts";
 import { finish, randomSequence, surface } from "./optics.ts";
 import { at, group, part, TAU } from "./parts.ts";
 
-// All objects in the atlas are navigation symbols. Measurements appear on the bench.
+// The atlas and the orrery show illustrations. The bench shows the measurements.
 const turbulence = /* glsl */ `
   float hash(vec3 p) {
     p=fract(p*vec3(.1031,.1030,.0973));
@@ -153,9 +153,11 @@ export function binary(parent: Group, kit: Kit, time: {value:number}) {
   globe(moon,kit,.187,1,time);
   const halo=kit.halo(moon,0xffc16b,.93,.99,.99,[0,0,-.2]);
   return (t: number) => {
-    star.rotation.y=t*.12;
-    lines.rotation.y=t*.17;
-    const a = t*.171+.15;
+    core.rotation.z = -.36 + .58 * Math.sin(t * 1.51);
+    core.rotation.x = .43 * Math.cos(t * 1.51);
+    star.rotation.y=t*.49;
+    lines.rotation.y=t*.72;
+    const a = t*.69+.15;
     moon.position.set(Math.cos(a)*1.26,Math.sin(a)*1.26,0).applyQuaternion(track.quaternion);
     halo.scale.setScalar(.96+.13*Math.sin(t*2.71));
   };
@@ -217,7 +219,7 @@ export function spiral(parent: Group, kit: Kit, time: {value:number}, scale: {va
   kit.halo(disc,0xff9452,.78,1.76,1.74,[0,0,.02]);
   kit.halo(parent,0xffbb67,.87,1.23,1.23,[0,0,.12]);
   kit.halo(parent,0xfff5dc,1.03,.57,.57,[0,0,.14]);
-  return (t: number) => { stars.rotation.z = t*.024; };
+  return (t: number) => { stars.rotation.z = t*.094; };
 }
 
 export function sun(parent: Group, kit: Kit, time: {value:number}) {
@@ -262,7 +264,7 @@ export function sun(parent: Group, kit: Kit, time: {value:number}) {
       }),large?0xffcb6d:0xff982e,.24);
     }
   }
-  return (t: number) => { sphere.rotation.y = t*.028; loops.rotation.z = .033*Math.sin(.31*t); };
+  return (t: number) => { sphere.rotation.y = t*.139; loops.rotation.z = .033*Math.sin(.31*t); };
 }
 
 export function ringWorld(parent: Group, kit: Kit, time: {value:number}) {
@@ -306,9 +308,9 @@ export function ringWorld(parent: Group, kit: Kit, time: {value:number}) {
   kit.halo(parent,0x41dbd0,.5,3.06,3.06,[-.26,.23,-1.9]);
   kit.halo(parent,0x3599ce,.19,6.7,6.7,[-.1,.15,-2.]);
   return (t: number) => {
-    const a=t*.163+2.28;
+    const a=t*.406+2.28;
     moon.position.set(1.807*Math.cos(a),1.807*Math.sin(a),0);
-    planet.rotation.y=t*.031;
+    planet.rotation.y=t*.15;
     bands.rotation.x=1.25+.054*Math.sin(t*.22);
   };
 }

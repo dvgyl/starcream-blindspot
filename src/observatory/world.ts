@@ -1,9 +1,11 @@
 import {
   AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DirectionalLight,
-  DoubleSide, Float32BufferAttribute, HemisphereLight, MeshStandardMaterial, PlaneGeometry, Points, Scene, Vector2, WebGLRenderTarget,
+  DoubleSide, Float32BufferAttribute, Fog, HemisphereLight, MeshStandardMaterial, PlaneGeometry, Points, Scene, Vector2, WebGLRenderTarget,
   ShaderMaterial, SphereGeometry,
 } from "three";
 import type { Group, PerspectiveCamera, WebGLRenderer } from "three";
+import { transit } from "./transit.ts";
+import { gallery } from "./gallery.ts";
 import { orbitSky } from "./space.ts";
 import { progressIn } from "../app/journey.ts";
 import { CHAMBERS } from "../app/state.ts";
@@ -30,7 +32,7 @@ void main(){
 function specks(parent: Group, o: Optics) {
   const rnd = randomSequence(1776);
   const points: number[] = [];
-  for (let i = 0; i < 700; i++) points.push(15 * rnd() - 6, rnd() * 8 - 1, rnd() * 13 - 10);
+  for (let i = 0; i < 1370; i++) points.push(15 * rnd() - 6, rnd() * 8 - 1, rnd() * 13 - 10);
   const geo = new BufferGeometry();
   geo.setAttribute("position", new Float32BufferAttribute(points, 3));
   const material = o.keep(new ShaderMaterial({
@@ -41,10 +43,10 @@ function specks(parent: Group, o: Optics) {
       void main(){
         vec3 p = position;
         float f = fract(sin(dot(p.xz,vec2(41.312,13.15))) * 1909.6);
-        p.x += 0.085*sin(p.z+uTime*.33);
-        p.y += 0.12*sin(10.*f+uTime*.51);
+        p.x += 0.21*sin(p.z+uTime*.33);
+        p.y += 0.235*sin(10.*f+uTime*.51);
         float beam = exp(-.17*abs(p.x-1.18*p.y-2.7));
-        alpha = beam * (.12+.58*pow(f,4.)) * (1.-uDay*.48);
+        alpha = (.58+.42*cos(43.*f+uTime*1.9))*beam * (.16+.83*pow(f,4.)) * (1.-uDay*.48);
         vec4 mv = modelViewMatrix * vec4(p,1.);
         gl_Position = projectionMatrix*mv;
         gl_PointSize = clamp(36.*f/max(1.,-mv.z),1.25,3.);
@@ -70,7 +72,7 @@ function dome(parent: Group, o: Optics) {
   background.renderOrder = -10;
   const panel = o.keep(new MeshStandardMaterial({ color: 0x252725, metalness: 0.25, roughness: 0.63, side: DoubleSide }));
   const shade = o.keep(new MeshStandardMaterial({ color: 0x2b2c2a, metalness: 0.57, roughness: 0.44, side: DoubleSide }));
-  const r = 14;
+  const r = 21;
   const wall = part(room, new CylinderGeometry(r, r, 8, 144, 1, true), panel, 0, -6.2, 0);
   wall.receiveShadow = false;
   const fixed = group(room);
@@ -82,7 +84,7 @@ function dome(parent: Group, o: Optics) {
     block(fixed, o.gunmetal, [0.44, 15, 0.46], [x * (r - 0.28), 0.7, z * (r - 0.28)]).rotation.y = a;
     block(fixed, o.bronze, [0.068, 12, 0.5], [x * (r - 0.32), 1, z * (r - 0.32)]).rotation.y = a;
     if (i % 2 === 0) {
-      const rib = part(fixed, new CylinderGeometry(0.15, 0.15, 6.3, 8), o.bronze, x * 12.4, 6, z * 12.4);
+      const rib = part(fixed, new CylinderGeometry(0.15, 0.15, 6.3, 8), o.bronze, x * 19.4, 6, z * 19.4);
       rib.rotation.order = "YXZ";
       rib.rotation.set(-0.43, a, 0);
     }
@@ -177,19 +179,20 @@ export function world(scene: Scene, o: Optics) {
   const backdrop = new WebGLRenderTarget(512, 288);
   const size = { value: new Vector2(512, 288) };
   const bokeh = o.keep(new ShaderMaterial({
-    uniforms: { image: { value: backdrop.texture }, size, uDay: o.day, uSpace, spaceMap: { value: orbit.sky }, parallax },
+    uniforms: { time: o.time, image: { value: backdrop.texture }, size, uDay: o.day, uSpace, spaceMap: { value: orbit.sky }, parallax },
     depthWrite: false, depthTest: false,
     vertexShader: "varying vec2 coord; void main(){coord=uv; gl_Position=vec4(position.xy,1.,1.);}",
     fragmentShader: /* glsl */ `
       varying vec2 coord;
       uniform sampler2D image,spaceMap;
-      uniform float uSpace;
+      uniform float uSpace,time;
       uniform vec2 parallax;
       uniform vec2 size;
       uniform float uDay;
       void main() {
         vec2 uv = coord;
-        vec3 cosmic = texture2D(spaceMap,uv*.925+.0375+parallax).rgb/.68;
+        vec2 drift = vec2(.014*sin(.095*time),.011*cos(.126*time));
+        vec3 cosmic = texture2D(spaceMap,uv*.916+.042+parallax+drift).rgb/.68;
         if(uSpace >= 1.) {
           gl_FragColor = vec4(cosmic*cosmic,1.);
           ${finish}
@@ -220,6 +223,11 @@ export function world(scene: Scene, o: Optics) {
   const background = part(parent, new PlaneGeometry(2,2), bokeh);
   background.frustumCulled = false;
   background.renderOrder = -1000;
+  const drive = gallery(parent, o);
+  const travel = transit(parent,o);
+  const fog = new Fog(0x101828, 15, 35);
+  scene.fog = fog;
+  const night = new Color(0x0c182c), dayFog = new Color(0xdfd3bd);
   specks(parent, o);
   const markers = bench(parent, o);
   scene.environment = o.studio.texture;
@@ -241,7 +249,13 @@ export function world(scene: Scene, o: Optics) {
   pool.rotation.x = -HALF;
   return {
     key,
+    animate(aspect: number, speed: number) {
+      drive(o.time.value);
+      travel(aspect, speed);
+    },
     backdrop(renderer: WebGLRenderer, camera: PerspectiveCamera) {
+      fog.near = camera.position.length() + 1.6;
+      fog.far = fog.near + 16;
       const h = Math.round(512 / camera.aspect);
       if (h !== size.value.y) {
         backdrop.setSize(512, h);
@@ -259,6 +273,7 @@ export function world(scene: Scene, o: Optics) {
       renderer.shadowMap.enabled = shadows;
     },
     set(day: number, chamber: string, space: number, progress: number) {
+      fog.color.lerpColors(night, dayFog, day);
       uSpace.value = space;
       cold.intensity = 1.51 * space;
       o.day.value = day;

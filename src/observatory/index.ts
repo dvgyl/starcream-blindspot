@@ -40,12 +40,10 @@ function needsSwap(a: FrameInput, b: FrameInput): boolean {
 }
 
 export async function createObservatory(
+  canvas: HTMLCanvasElement, context: WebGL2RenderingContext,
   host: HTMLElement, anchors: Anchors, initial: FrameInput, actions: ObservatoryActions, readView: AppStore["view"],
 ): Promise<Observatory> {
-  const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
-  const context = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
-  if (!context) throw new Error("WebGL 2 is unavailable.");
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -70,6 +68,11 @@ export async function createObservatory(
   let previous: Apparatus | undefined;
   let device: Apparatus;
   let transition = 1;
+  let overture = initial.prologue ? 1 : 0;
+  let arrival = 1;
+  let inspection = Number(current.instrument.inspecting);
+  const drift = new Vector2();
+  const hover = new Vector2();
   let disposed = false;
   let pending = true;
   let shadow = true;
@@ -131,15 +134,27 @@ export async function createObservatory(
   function setCamera() {
     const aspect = width / height;
     const wide = width >= 820;
-    const distance = (wide ? 16.31 : 14.45) * Math.max(1, (wide ? 1.57 : 1.27) / aspect) / focus.zoom;
-    const bend = Math.sin(transition * Math.PI);
-    const angle = focus.x - 0.026 * bend;
-    const tilt = focus.y + 0.038 * bend;
-    target.set(0, 0.88, 0.18);
+    const { reduced } = current.instrument;
+    const t = reduced ? 0 : seconds;
+    const intro = ease(overture);
+    const arc = Math.sin(transition * Math.PI);
+    const swoop = Math.sin(intro * Math.PI);
+    const landing = 1 - ease(arrival);
+    const span = (wide ? 11.6 : 8.84) + intro * (wide ? .95 : .45);
+    const distance = Math.max(wide ? 13.36 : 13, span / (aspect * .554)) / focus.zoom;
+    const idle = reduced || drag ? 0 : (1 - intro) * (1 - inspection);
+    const angle = focus.x * (1 - intro) + intro * (-.32 + .37 * Math.sin(.18 * t))
+      + (.056 * drift.x + .047 * Math.sin(.31 * t)) * idle - .49 * arc - .42 * landing + .16 * swoop;
+    const tilt = focus.y * (1 - intro) + intro * (.316 + .083 * Math.sin(.22 * t))
+      + (.026 * drift.y + .016 * Math.cos(.33 * t)) * idle + .155 * arc + .2 * landing - .12 * swoop;
+    target.set(0, 1.18, 0.18);
     pos.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
-    camera.position.copy(target).addScaledVector(pos, distance + 0.55 * bend);
+    camera.position.copy(target).addScaledVector(pos, distance * (1 + .25 * arc + .34 * landing - .131 * swoop));
     camera.lookAt(target);
-    camera.setViewOffset(width, height, 0, height * (wide ? .044 : -.028), width, height);
+    const shift = wide ? -.051 * inspection * (1 - intro) : 0;
+    room.animate(aspect, reduced ? 0 : Math.max(arc, swoop, landing));
+    const lift = wide ? .021 - .055 * intro : -.026 - .074 * inspection * (1 - intro);
+    camera.setViewOffset(width, height, width * shift, height * lift, width, height);
     camera.updateMatrixWorld();
   }
 
@@ -178,7 +193,13 @@ export async function createObservatory(
       return;
     }
     const moving = transition < 1;
+    const presenting = current.prologue ? 1 : 0;
+    overture += clamp(presenting - overture, -dt / 1.48, dt / .92);
+    arrival = reduced ? 1 : clamp(arrival + dt / 1.18);
+    if (reduced) overture = presenting;
+    drift.lerp(hover, reduced ? 1 : 1 - Math.exp(-dt * 3.3));
     const approach = reduced ? 1 : 1 - Math.exp(-dt * 13.5);
+    inspection += (Number(current.instrument.inspecting) - inspection) * approach;
     const nextDay = Number(current.instrument.daylight);
     const nextSpace = Number(current.instrument.space);
     const lighting = Math.abs(day - nextDay) > 0.001 || Math.abs(space - nextSpace) > .001;
@@ -188,19 +209,22 @@ export async function createObservatory(
     focus.y += (goal.y - focus.y) * approach;
     focus.zoom += (goal.zoom - focus.zoom) * approach;
     if (moving) {
-      transition = reduced ? 1 : clamp(transition + dt / 0.72);
+      transition = reduced ? 1 : clamp(transition + dt / 1.1);
       if (previous) previous.root.position.y = -5.1 * ease(transition / 0.51);
-      device.root.position.y = -5.1 * (1 - ease((transition - 0.37) / 0.63));
+      const rise = ease((transition - .26) / .74);
+      device.root.position.y = -4.4 * (1 - rise);
+      device.root.rotation.y = -.41 * (1 - rise);
       if (transition >= 0.51) { retire(previous); previous = undefined; }
     }
     if (!reduced) seconds += dt;
     optics.time.value = seconds;
+    optics.light.color.setRGB(4.2, 1.9, .39).multiplyScalar(1 + .21 * Math.sin(seconds * 2.68));
     if (lighting || pending) {
       room.set(day, current.app.chamber, space, current.journey?.progress ?? 0);
       renderer.toneMappingExposure = 1.0 - 0.15 * day - .05 * space;
     }
     setCamera();
-    const nextCamera = focus.x + 11 * focus.y + 17 * focus.zoom;
+    const nextCamera = camera.position.x + 7 * camera.position.y + 13 * camera.position.z + overture;
     if (pending || moving || lighting || Math.abs(lastCamera - nextCamera) > 0.0002) {
       room.backdrop(renderer, camera);
       lastCamera = nextCamera;
@@ -214,7 +238,7 @@ export async function createObservatory(
     pin(anchors.subject, device.subject, transition > 0.87);
     pin(anchors.probe, device.probe, transition > 0.87);
     frameCount++;
-    if (frameCount % 30 === 0) {
+    if (!reduced && frameCount % 30 === 0) {
       const next = clamp(ratio * pacer.quality(), Math.min(maxRatio, 0.76), maxRatio);
       if (Math.abs(next - ratio) > 0.012) {
         ratio = next;
@@ -255,6 +279,10 @@ export async function createObservatory(
   }
 
   function move(event: PointerEvent) {
+    if (!drag && event.pointerType === "mouse") {
+      const rect = canvas.getBoundingClientRect();
+      hover.set(2 * (event.clientX - rect.left) / width - 1, 1 - 2 * (event.clientY - rect.top) / height);
+    }
     if (!drag || event.pointerId !== drag.pointer) return;
     if (drag.handle?.kind === "probe" && device.rail) {
       actions.inspect(railPosition(event));
@@ -346,17 +374,28 @@ export async function createObservatory(
     setCamera();
     wheel.frame(initial, 1);
     device.frame(1, 0);
-    // Draw the other instruments once on the detached canvas. This uploads
-    // their geometry before a chamber change. No check runs for these views.
-    for (const chamber of ["pulsar", "cosmology", "qcd", "tables"] as const) {
-      if (chamber === initial.app.chamber) continue;
-      if (chamber === "tables" && initial.app.userTables.status !== "example") continue;
-      const view = readView(chamber);
-      if (!view) continue;
-      const app = { ...initial.app, chamber, verdicts: {} };
-      install({ ...initial, app, view });
+    // Evidence can arrive during shader compilation. Prepare each available
+    // instrument once without waiting for a worker result or a network request.
+    function prepareInstruments() {
+      for (const chamber of ["pulsar", "cosmology", "qcd", "tables"] as const) {
+        if (chamber === initial.app.chamber && initial.view) continue;
+        if (chamber === "tables" && initial.app.userTables.status !== "example") continue;
+        const view = readView(chamber);
+        if (!view || prepared.has(view)) continue;
+        const app = { ...initial.app, chamber, verdicts: {} };
+        const input = { ...initial, app, view };
+        const spare = install(input);
+        if (chamber === initial.app.chamber) {
+          retire(device);
+          device = spare;
+          current = input;
+          device.frame(1,0);
+        }
+      }
     }
+    prepareInstruments();
     await Promise.all([renderer.compileAsync(scene, camera), atlas.compile(renderer)]);
+    if (!initial.view) prepareInstruments();
     atlas.prepare(renderer, width, height, ratio);
     room.backdrop(renderer, camera);
     renderer.render(scene, camera);
@@ -372,6 +411,7 @@ export async function createObservatory(
     document.addEventListener("visibilitychange", visibility);
     canvas.addEventListener("pointerdown", down);
     canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerleave", () => hover.set(0, 0));
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
     canvas.addEventListener("lostpointercapture", up);
@@ -387,6 +427,7 @@ export async function createObservatory(
   return {
     update(input) {
       if (input.journey?.atlas && !current.journey?.atlas) atlas.reset();
+      if (current.journey?.atlas && !input.journey?.atlas && current.journey.landing >= 0) arrival = 0;
       const swap = needsSwap(input, current);
       const change = input.app.chamber !== current.app.chamber;
       current = input;
@@ -396,6 +437,7 @@ export async function createObservatory(
         previous = device;
         device = install(input);
         transition = 0;
+        device.enter?.();
         if (change) reset();
       } else device.sync(input);
       shadow = true;

@@ -1,7 +1,7 @@
 import "./journey.css";
 import type { FrameInput, Instrument } from "../app/instrument.ts";
 import {
-  achieved, atlasLayout, challenge, chamberAt, completion, count, destinations, hintMove, initialJourney,
+  achieved, atlasLayout, challenge, chamberAt, chapters, completion, count, destinations, flightSeconds, hintMove, initialJourney,
   move, practiceTable, progressIn, puzzle, restoreProgress, resumeAt, targetFor, tasks, undo,
 } from "../app/journey.ts";
 import type { Board, Challenge, Journey } from "../app/journey.ts";
@@ -32,6 +32,17 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
   const atlas = el<HTMLDialogElement>("atlas");
   const hint = el("hint");
   const task = control("task");
+  const chapter = control("chapter");
+  const purpose = el("purpose");
+
+  function showPurpose(open: boolean) {
+    purpose.hidden = !open;
+    chapter.setAttribute("aria-expanded", String(open));
+    if (open) {
+      hint.hidden = true;
+      if (!state.won) task.setAttribute("aria-expanded", "false");
+    }
+  }
   const tokens = el("tokens");
   const save = "journey.1";
   let state: Journey = { ...initialJourney, progress: restoreProgress(pilot.preference(save)) };
@@ -40,6 +51,7 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
   let lastCue = "";
   let lastBoard: Board | undefined;
   let suggested = 0;
+  let advancing = false;
 
   const buttons = destinations.map((name, index) => {
     const button = document.createElement("button");
@@ -84,6 +96,7 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
     state = { ...state, atlas: true, focus: -1, landing: -1 };
     root.dataset.atlas = "true";
     atlas.classList.toggle("complete", finished);
+    control("finish-proof").hidden = !finished || !state.won || state.step !== 15;
     atlas.classList.remove("leaving");
     text(el("atlas-name"), finished ? "Journey complete" : "Star atlas");
     text(el("atlas-progress"), state.challenge && resume ? "Challenge · " + (Math.floor(state.step / 4) + 1) + " / 4"
@@ -104,6 +117,7 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
 
   function dismiss() {
     window.clearTimeout(flight);
+    advancing = false;
     state = { ...state, atlas: false, focus: -1, landing: -1 };
     delete root.dataset.atlas;
     atlas.close();
@@ -129,6 +143,7 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
 
   function depart(step: number, run?: Challenge) {
     if (state.landing !== -1) return;
+    window.clearTimeout(flight);
     if (state.step === step && !state.won && run === state.challenge) { close(); return; }
     const landing = Math.floor(step / 4);
     state = { ...state, landing, focus: landing };
@@ -140,11 +155,12 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
       start(step, run);
     };
     if (pilot.read().instrument.reduced) land();
-    else flight = window.setTimeout(land, 510);
+    else flight = window.setTimeout(land, 1000 * flightSeconds);
   }
 
   function start(step: number, run?: Challenge) {
     const f = pilot.read();
+    showPurpose(false);
     before ??= f;
     const chamber = chamberAt(step);
     const previous = state.step;
@@ -276,14 +292,20 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
     const [challenge, success, , cue] = tasks[step]!;
     const target = targetFor(input);
     const message = won ? target ? "Target found" : success : board && board.picked >= 0 ? "Choose a destination" : target?.name ?? challenge;
-    const goToAtlas = state.challenge ? step === 15 : step % 4 === 3;
+    const part = Math.floor(step / 4);
+    const final = step === 15;
+    const nextChapter = won && !final && (step % 4 === 3 || !!state.challenge);
+    const [hook,description] = chapters[part]!;
+    text(el("hook"), "0" + (part + 1) + " / 04");
+    chapter.setAttribute("aria-label", "Chapter " + (part + 1) + " of 4. " + hook);
+    text(purpose, hook + ". " + description);
+    const next = final ? "Return to the atlas" : nextChapter ? "Next chapter" : "Next task";
     task.classList.toggle("won", won);
-    task.setAttribute("aria-label", message + (won ? goToAtlas ? ". Return to the atlas" : ". Next task" : ". Show hint"));
+    task.setAttribute("aria-label", message + (won ? ". " + next : ". Show hint"));
     if (!won) task.setAttribute("aria-expanded", String(!hint.hidden));
     else task.removeAttribute("aria-expanded");
-    task.title = won ? goToAtlas ? "Return to the atlas" : "Next task" : "Hint";
-    text(el("task-copy"), message);
-    const part = Math.floor(step / 4);
+    task.title = won ? next : "Hint";
+    text(el("task-copy"), nextChapter ? message + " · Next chapter" : message);
     if (state.challenge) stars(task.querySelector("i")!, (1 << (part + Number(won))) - 1, part);
     else stars(task.querySelector("i")!, progressIn(state.progress, part), step % 4);
     if (!won) {
@@ -292,13 +314,21 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
     }
   }
 
+  chapter.onclick = () => showPurpose(!!purpose.hidden);
+  document.addEventListener("pointerdown", event => {
+    if (!purpose.hidden && !event.composedPath().includes(el("mission"))) showPurpose(false);
+  });
+  control("finish-proof").onclick = () => {
+    close();
+    control("open-proof").click();
+  };
   control("journey").onclick = () => open();
   control("close-atlas").onclick = close;
   atlas.oncancel = (e) => { e.preventDefault(); close(); };
   control("free").onclick = exit;
   control("begin").onclick = () => {
     if (state.step >= 0 && !state.won) { close(); return; }
-    if (state.progress === completion && pilot.read().observations) {
+    if (!advancing && state.progress === completion && pilot.read().observations) {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
       depart(0, challenge(seed));
     } else depart(suggested);
@@ -306,20 +336,32 @@ export function journey(store: AppStore, sound: Foley, pilot: Pilot) {
   control("undo").onclick = () => { if (state.board) { sound.click(); check(undo(state.board)); } };
   control("restart").onclick = () => { if (state.board) { sound.shift(); check(state.challenge?.board ?? puzzle(state.step - 13)); } };
   task.onclick = () => {
+    showPurpose(false);
     sound.click();
     if (!state.won) { revealHint(); return; }
     if (state.challenge && state.step < 15) {
       sound.travel();
       start(state.step === 8 ? 15 : state.step + 4, state.challenge);
-    } else if (state.step % 4 === 3) open(resumeAt(state.progress));
-    else start(state.step + 1);
+    } else if (state.step === 15) open();
+    else if (state.step % 4 === 3) {
+      const next = state.step + 1;
+      if (pilot.read().instrument.reduced) start(next);
+      else {
+        open(next);
+        advancing = true;
+        highlight(next / 4);
+        text(el("begin").querySelector("span")!, "Next chapter");
+        flight = window.setTimeout(() => depart(next), 1150);
+      }
+    } else start(state.step + 1);
   };
   document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !purpose.hidden) showPurpose(false);
     if (event.key === "Escape" && !hint.hidden) {
       hint.hidden = true;
       task.setAttribute("aria-expanded", "false");
       if (state.board) displayBoard(state.board);
     }
   });
-  return { get state() { return state; }, exit, record, refresh, token };
+  return { get state() { return state; }, exit, record, refresh, token, begin: () => start(0) };
 }

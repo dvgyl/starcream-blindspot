@@ -1,60 +1,42 @@
-import {
-  ConeGeometry, DoubleSide, Group, MeshBasicMaterial, SphereGeometry,
-} from "three";
+import type { Group } from "three";
+import { binary } from "./celestial.ts";
 import type { FrameInput } from "../app/instrument.ts";
 import type { PulsarView, TablesView } from "../app/views.ts";
 import { blades, span, streams, xAt, zero } from "./blades.ts";
 import type { Apparatus } from "./carriage.ts";
 import { tracks } from "./carriage.ts";
 import { caliper, Kit, slider, surround } from "./fixtures.ts";
-import { clamp, ease } from "./motion.ts";
+import { clamp, ease, settle } from "./motion.ts";
 import type { Optics } from "./optics.ts";
-import { ball, block, cylinder, fillet, graduations, group, HALF, machine, part, ring, rod, TAU } from "./parts.ts";
+import { block, cylinder, fillet, graduations, group, HALF, machine, ring, rod } from "./parts.ts";
 
 /** A separate orrery illustrates a pulse travelling past the companion. */
 function timing(root: Group, o: Optics, kit: Kit) {
-  const plinth = group(root, -2.71, .01, -1.57);
-  const orbit = group(plinth, 0, 1.33, 0);
+  const plinth = group(root, -2.91, .01, -1.93);
+  const orbit = group(plinth, 0, 1.84, 0);
   const base = group(plinth);
-  cylinder(base, o.bronze, .98, .11, [0, .06, 0], 96);
-  cylinder(base, o.lacquer, .948, .158, [0, .166, 0], 96);
+  cylinder(base, o.bronze, .972, .118, [0, .06, 0], 80);
+  cylinder(base, o.lacquer, .941, .158, [0, .166, 0], 80);
   ring(base, o.brass, .904, .105, .279, .066);
   ring(base, o.bright, .937, .021, .203, .027);
-  ring(base, o.bronze, .87, .16, .336, .061);
-  for (let i = 0; i < 6; i++) {
-    const angle = TAU * i / 6;
-    const x = .853 * Math.sin(angle), z = .853 * Math.cos(angle);
-    cylinder(base, o.brass, .033, .88, [x, .756, z], 12);
-    cylinder(base, o.steel, .056, .136, [x, .425, z], 12);
-  }
-  ring(base, o.brass, .858, .042, 1.19, .05);
-  ring(base, o.light, .822, .016, .372, .01);
+  cylinder(base, o.gunmetal, .38, .49, [0,.49,0]);
+  for (const h of [.36,.58,.66]) ring(base, o.brass, .402, .064, h, .038);
+  ring(base, o.light, .32, .034, .75, .014);
   machine(base);
-  graduations(plinth, o.ink, .944, .314, 96, .069);
-  part(plinth, new SphereGeometry(.862, 48, 24, 0, TAU, 0, HALF), o.lens, 0, 1.19, 0).renderOrder = 5;
-  cylinder(plinth, o.lens, .86, .826, [0, .779, 0]).renderOrder = 5;
-  ball(plinth, o.brass, .073, [0, 2.066, 0]);
-  orbit.rotation.set(.41, .47, -.37);
-  fillet(orbit, o.inlay, .654, .008, 0);
-  fillet(orbit, o.brass, .322, .008, 0);
-  const binary = group(orbit);
-  const pulsar = group(binary, -.219, 0, 0);
-  pulsar.rotation.z = -.32;
-  ball(pulsar, kit.keep(new MeshBasicMaterial({ color: 0xd6f5ff })), .118, [0, 0, 0]);
-  const beam = kit.keep(new MeshBasicMaterial({ color: 0x9adaff, transparent: true, opacity: .55, side: DoubleSide, depthWrite: false }));
-  for (const s of [-1, 1]) {
-    const trail = part(pulsar, new ConeGeometry(.076, .594, 24, 1, true), beam, 0, s * .305, 0);
-    if (s > 0) trail.rotation.z = Math.PI;
-    cylinder(pulsar, o.inlay, .006, .57, [0, s * .29, 0], 6);
-  }
-  ball(binary, o.brass, .169, [.654, 0, 0]);
-  kit.halo(binary, 0x98deff, .9, 1.26, 1.26, [-.219, 0, 0]);
-  kit.halo(binary, 0xffab4c, .48, .98, .98, [.654, 0, 0]);
+  graduations(plinth, o.inlay, .944, .314, 96, .069);
+  const arm = group(plinth,0,1.84,0);
+  arm.rotation.x = HALF;
+  arm.rotation.z = .4;
+  fillet(arm,o.brass,1.115,.018,0);
+  graduations(arm,o.bright,1.115,0,120,.059,.012);
+  const pulse = binary(orbit,kit,o.time);
+  orbit.scale.setScalar(.719);
+  kit.halo(plinth,0x4cafff,.46,1.62,1.3,[0,.97,0]);
   return {
-    base: plinth, mark: group(plinth, 0, 2.24, 0),
+    mark: group(plinth, 0, 3.02, 0),
     set(t: number) {
-      binary.rotation.y = -.64 + .29 * Math.sin(t * .42);
-      beam.opacity = .33 + .24 * Math.cos(t * 3.4);
+      arm.rotation.z = .44 * Math.cos(t * .47);
+      pulse(t);
     },
   };
 }
@@ -152,7 +134,6 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
       front.set(b);
       ahead.set(b);
     }
-    if (orrery) orrery.base.visible = f.instrument.inspecting;
     const common = pulsar && f.instrument.common;
     if (common && !models.length) {
       for (const [i, model] of view.models.entries()) {
@@ -190,9 +171,16 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
   return {
     root, ...(orrery ? { subject: orrery.mark } : {}), probe: pin, rail: [min, maxPos],
     sync: update,
+    enter() {
+      if (!pulsar) {
+        open = 0;
+        back.grow();
+        front.grow();
+      }
+    },
     frame(dt, t) {
       const { reduced, probe, common } = current.instrument;
-      const speed = reduced ? 1 : 1 - Math.exp(-dt * 23);
+      const speed = reduced ? 1 : 1 - Math.exp(-dt * 14);
       const moving = Math.abs(probe - fraction) > .0001 || progress < 1 || open < 1;
       fraction += (probe - fraction) * speed;
       cells += (Number(current.app.cellMovement) - cells) * (reduced ? 1 : 1 - Math.exp(-dt * 11));
@@ -201,15 +189,15 @@ export function transport(root: Group, o: Optics, input: FrameInput, view: Pulsa
       const index = Math.round(fraction * (grid.length - 1));
       const h = Math.max(a[index]!, b[index]!, .42);
       prism.set(grid.length === 1 ? .5 : fraction, Math.min(h, 2.64));
-      progress = reduced ? 1 : clamp(progress + dt / .55);
-      spread = start + (target - start) * ease(progress);
+      progress = reduced ? 1 : clamp(progress + dt / .81);
+      spread = start + (target - start) * settle(progress);
       gauge.set(.5 - spread * .5, .5 + spread * .5);
       ribbons.frame(reduced, cells > .3 || current.app.pulsarStage === "mass-transfer");
       orrery?.set(t);
-      open = reduced ? 1 : clamp(open + dt / .79);
+      open = reduced ? 1 : clamp(open + dt / 1.55);
       if (!pulsar) {
         tray.position.z = 1.47 + (1 - ease(open)) * .48;
-        rows.scale.y = .001 + .999 * ease(open);
+        rows.scale.y = .001 + .999 * ease(open * 1.57);
       }
       if (common) for (const layer of models) layer.mesh.scale.z = .68;
       return moving;

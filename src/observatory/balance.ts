@@ -96,6 +96,7 @@ export function balance(root: Group, o: Optics, first: FrameInput, initial: Boar
   const left=group(deck,x(0),.64,front),right=group(deck,x(n-1),.64,front);
   kit.halo(deck,0x45a4fd,.24,7.13,4.31,[0,1.82,-1.26]);
   kit.halo(deck,0xffb442,.18,6.7,2.12,[0,.91,.23]);
+  const streak = Array.from({length: 9},(_,i) => kit.halo(deck,0xffad31,.58, .44-i*.034, .44-i*.034,[0,0,0]));
   const beacon=kit.halo(deck,0xffcd66,.63,1.64,1.64,[0,0,0]);
   let f=first,board=initial;
   let rise=0, spread=1, target=1;
@@ -138,10 +139,11 @@ export function balance(root: Group, o: Optics, first: FrameInput, initial: Boar
       let moving=!!airborne || !!drag || rise<1 || Math.abs(target-spread)>.0001;
       const dy=height(board);
       beacon.visible=false;
+      for (const light of streak) light.visible = false;
       backCounters.forEach((stack,i)=>{
         stack.forEach((token,j)=>token.position.set(x(i),1.238+.476*j,back));
       });
-      if (airborne) airborne.age=reduced?1:clamp(airborne.age+dt/.44);
+      if (airborne) airborne.age=reduced?1:clamp(airborne.age+dt/.62);
       columns.forEach((stack,i)=>{
         const picked=(drag?.index??board.picked)===i;
         const seat=seats[i]!;
@@ -156,10 +158,19 @@ export function balance(root: Group, o: Optics, first: FrameInput, initial: Boar
           if (top && drag) {
             chip.position.set(xAt(drag.position),2.93,front+.23);
           } else if (airborne?.chip===chip) {
-            const h=Math.sin(Math.PI*airborne.age);
-            chip.position.lerpVectors(airborne.origin,destination,ease(airborne.age));
-            chip.position.y+=h*1.32;
+            const { origin, age } = airborne;
+            const h = 4 * age * (1 - age);
+            const lift = 1.21 + .17 * Math.abs(destination.x-origin.x);
+            chip.position.lerpVectors(origin,destination,age);
+            chip.position.y+=h*lift;
             chip.position.z+=h*.32;
+            streak.forEach((light,i) => {
+              const s = Math.max(0,age-(i+1)*.023);
+              light.visible = age < 1 && s > 0;
+              light.position.lerpVectors(origin,destination,s);
+              light.position.y += 4*s*(1-s)*lift;
+              light.position.z += 4*s*(1-s)*.32;
+            });
             chip.rotation.z=h*.19*Math.sign(airborne.origin.x-destination.x);
           } else if (rise<1 || reduced) chip.position.copy(destination);
           else if (chip.position.distanceToSquared(destination)>.000001) {

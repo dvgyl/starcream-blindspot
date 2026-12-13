@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ease, FramePacer } from "../../src/observatory/motion.ts";
+import { ease, FramePacer, settle } from "../../src/observatory/motion.ts";
 
 it.each([60, 90, 120, 144, 165, 240])("caps a %i Hz display at 60 draws per second", (rate) => {
   const clock = new FramePacer();
@@ -24,4 +24,16 @@ it("lowers the drawing resolution after slow frames", () => {
 it("starts and ends the arm movement at rest", () => {
   expect(ease(0.001)).toBeLessThan(1e-7);
   expect(1 - ease(0.999)).toBeLessThan(1e-7);
+});
+
+it("keeps the calipers inside the scale when they close and rebound", () => {
+  expect(settle(-.5)).toBe(0);
+  expect(settle(.57)).toBe(1);
+  expect(settle(.68)).toBeLessThan(1);
+  expect(settle(1)).toBe(1);
+  for (let i = 0; i <= 100; i++) {
+    const fraction = settle(i / 100, .096);
+    expect(fraction).toBeGreaterThanOrEqual(0);
+    expect(fraction).toBeLessThanOrEqual(1);
+  }
 });

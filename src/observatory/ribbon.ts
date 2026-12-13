@@ -40,13 +40,13 @@ function extrude(profile: Profile, depth: number, pleat: number) {
 }
 
 export function ribbon(parent: Group, o: Optics, kit: Kit, color: number, depth: number, z: number, pleat = 0) {
-  const scan = { value: -10 };
+  const scan = { value: -10 }, pulse = { value: -10 };
   const material = kit.keep(new ShaderMaterial({
-    uniforms: { tint: { value: new Color(color) }, t: o.time, day: o.day, scan },
+    uniforms: { tint: { value: new Color(color) }, t: o.time, day: o.day, scan, pulse },
     vertexShader: surface,
     fragmentShader: /* glsl */ `
       uniform vec3 tint;
-      uniform float day,t,scan;
+      uniform float day,t,scan,pulse;
       varying vec2 vUv; varying vec3 vN,vWorld;
       void main() {
         vec3 n = normalize(vN);
@@ -65,6 +65,8 @@ export function ribbon(parent: Group, o: Optics, kit: Kit, color: number, depth:
         c += vec3(.56,.69,.73) * (.29*f + .16*light);
         c += rim * (tint * (.3+.51*glint) + vec3(.09,.1,.1));
         c += (cursor*.81 + edge*.56) * (tint*1.5 + vec3(.28,.17,.067));
+        float wake = exp(-abs(x-pulse)*mix(3.8,16.,step(pulse,x)));
+        c += vec3(2.72,1.36,.29)*wake*(.08+.8*rim+.25*y*y);
         c += vec3(.8,.71,.54) * pow(max(.0,light),6.);
         gl_FragColor = vec4(c, min(1.,.47 + .28*y + .24*rim + .12*f + cursor*.34));
         ${finish}
@@ -74,7 +76,7 @@ export function ribbon(parent: Group, o: Optics, kit: Kit, color: number, depth:
   const mesh = part(parent, new BufferGeometry(), material, 0, 0, z);
   mesh.renderOrder = 3;
   return {
-    mesh, scan,
+    mesh, scan, pulse,
     set(profile: Profile) {
       mesh.geometry.dispose();
       mesh.geometry = extrude(profile, depth, pleat);

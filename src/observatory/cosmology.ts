@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CircleGeometry, Group, MeshBasicMaterial, Shape, ShapeGeometry, MeshStandardMaterial,
+  AdditiveBlending, BoxGeometry, CircleGeometry, Group, MeshBasicMaterial, Shape, ShapeGeometry, MeshStandardMaterial,
 } from "three";
 import type { FrameInput } from "../app/instrument.ts";
 import { field, nearest } from "../app/observations.ts";
@@ -119,8 +119,9 @@ function balance(root: Group, o: Optics, kit: Kit, first: Setting) {
     },
     tick(dt: number, reduced: boolean) {
       const moving = progress < 1;
-      progress = reduced ? 1 : clamp(progress + dt / .66);
-      angle = start + (next - start) * ease(progress);
+      progress = reduced ? 1 : clamp(progress + dt / 1.17);
+      const swing = 1 - Math.exp(-5.9 * progress) * (Math.cos(13 * progress) + .454 * Math.sin(13 * progress));
+      angle = progress === 1 ? next : start + (next - start) * swing;
       needle.rotation.z = angle;
       return moving;
     },
@@ -139,6 +140,15 @@ function gateAndLens(root: Group, o: Optics, kit: Kit) {
   block(arch, o.brass, [.067,.083,.89], [0,2.082,-.49], .021);
   block(arch, o.light, [.011,1.57,.026], [0,1.30,-.08]);
   machine(arch);
+  const ripples = [0,1,2].map(() => {
+    const material = kit.keep(new MeshBasicMaterial({
+      color: 0xffc567, transparent: true, blending: AdditiveBlending, depthWrite: false,
+    }));
+    const wave = fillet(gate,material,1,.012,1.65,64);
+    wave.position.z = -.46;
+    wave.rotation.x = -.24;
+    return { wave, material };
+  });
   const lens = group(root, -2.36, 1.779, .83);
   lens.rotation.set(-.18, -.093, 0);
   surround(lens, o, .66, [0,0,0]);
@@ -159,6 +169,13 @@ function gateAndLens(root: Group, o: Optics, kit: Kit) {
   kit.halo(lens, 0xffbb67, .157, 1, 1, [0,0,.137]);
   return {
     anchor: group(lens, 0, .79, 0),
+    tick(t: number) {
+      ripples.forEach(({wave,material},i) => {
+        const u = (t * .4 + i / 3) % 1;
+        wave.scale.setScalar(.06 + .92 * u);
+        material.opacity = .91 * (1 - u) ** 1.4;
+      });
+    },
     set(value: Setting) {
       gate.position.x = along(value.gate / limitZ);
       const series = value.curve;
@@ -259,16 +276,22 @@ export function cosmology(root: Group, o: Optics, input: FrameInput): Apparatus 
       }
       current = f;
     },
-    frame(dt) {
+    frame(dt,t) {
       const reduced = current.instrument.reduced;
       const destination = [0,2,1].indexOf(current.instrument.slope);
       const moving = phase < 1 || Math.abs(current.instrument.probe - fraction) > .0002 || Math.abs(destination-slot)>.001;
       slot += (destination-slot)*(reduced ? 1 : 1-Math.exp(-dt*13));
       thumb.position.x = (slot-1)*.81;
-      phase = reduced ? 1 : clamp(phase + dt / .64);
+      phase = reduced ? 1 : clamp(phase + dt / .84);
       if (!switched && phase >= .5) swap(next);
       shutter.visible = phase < 1;
-      shutter.scale.y = .001 + ease(1 - Math.abs(2 * phase - 1));
+      const cover = ease(1 - Math.abs(2 * phase - 1));
+      shutter.scale.y = .001 + cover;
+      shutter.rotation.x = .96 * (1 - cover);
+      gate.tick(t);
+      const scan = nearest(z, .7 * ((t * .194) % 1));
+      history.pulse.value = upper[scan]![0];
+      potential.pulse.value = lower[scan]![0];
       fraction += (current.instrument.probe - fraction) * (reduced ? 1 : 1 - Math.exp(-dt * 23));
       probe.position.x = along(fraction);
       const n = nearest(z, fraction * limitZ);

@@ -35,6 +35,8 @@ export function shortcuts(read: () => FrameInput, actions: ObservatoryActions, p
     if (read().instrument.inspecting) panel.set({ inspecting: false });
   }
   document.addEventListener("pointerdown",e => {
+    // The diagram can replace the tapped SVG node before the event reaches the document.
+    if (e.composedPath().includes(el("flat-panel"))) return;
     if (e.target instanceof Element && !e.target.closest(".flyout,.room-picker,.utility,.dock,#mission,#atlas,#journey,#puzzle,#observatory canvas")) close();
   });
   document.addEventListener("keydown",e => {

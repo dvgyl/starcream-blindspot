@@ -299,6 +299,14 @@ h1.words { font-size: clamp(29px,3.5vw,58px); letter-spacing: -.046em; }
   #stage.inspecting #adjustments { bottom: auto; top: 99px; left: 50%; transform: translateX(-50%); padding: 11px 17px; }
   #stage.inspecting .intro { visibility: hidden; }
   #notice { bottom: calc(var(--air) + 112px); }
+  #stage.inspecting #adjustments { padding: 4px 15px 9px; }
+  #stage.inspecting #adjustments header h2, #stage.inspecting #kicker { display:none; }
+  #stage.inspecting #adjustments header { position:absolute; top:1px; right:4px; }
+  #stage.inspecting #reading b { margin-right: 29px; font-size: 16px; }
+  #stage.inspecting .inspection-content { margin-top: 6px; }
+  #stage.inspecting .inspection-hint { margin: 0 0 6px; font-size: 12px; line-height: 1.36; }
+  #stage.inspecting #inspection .choices { margin-bottom: 0; }
+  #stage.inspecting .inspection-value { gap: 3px; font-size: 12px; line-height: 1.42; }
   #observatory canvas { touch-action: pan-y; }
   #honesty { grid-template-columns: 1fr; }
   .annotation, #probe .annotation, .annotation b { font-size: 11px; }

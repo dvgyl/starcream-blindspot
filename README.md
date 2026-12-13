@@ -8,7 +8,7 @@ The Blind Spot 2026 theme was *After the headlines.* In a [2016 Nature survey](R
 
 ## The 3D Browser Observatory
 
-The first verdict appears on a flat diagram. The browser then loads Three.js and prepares the instruments and the Star-Map Atlas. **Journey** opens the map. Each destination has four tasks. The final three tasks are weight puzzles. Each move creates a new pair of tables for the same verifier that checks the published data.
+The browser starts the 3D observatory and the first check in parallel. Select **Begin journey** for a guided tour. Select **Explore** to use the instruments directly. The compass opens the chamber list and the live verification status. Select the **starcream** wordmark to return to the overview. **Journey** opens the map. Each destination has four tasks. The final three tasks are weight puzzles. Each move creates a new pair of tables for the same verifier that checks the published data.
 
 **Space** shows the instruments above a planet. **Darkroom** closes the dome shutters around the brass and obsidian bench in golden-hour light. **Daylight** opens them. The reduced motion setting stops automatic rotation and camera flights. **Flat view** keeps the controls, tasks and proofs available on a two-dimensional diagram. It also takes over if WebGL 2 fails.
 

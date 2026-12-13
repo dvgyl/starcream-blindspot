@@ -57,6 +57,8 @@ export class Foley {
   }
 
   reward(step: number): void {
+    this.click(0, 1.32);
+    this.click(.071, .94);
     const tone = [392, 440, 523.25, 587.33][step % 4]!;
     for (const [i, ratio] of (step % 4 === 3 ? [1, 1.5, 2, 2.5] : [1, 1.5]).entries()) {
       this.#partial(tone * ratio, .18 / (1 + .32 * i), .92, .1 * i);

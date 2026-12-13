@@ -9,6 +9,15 @@ export function ease(t: number): number {
   return x * x * x * (10 + x * (6 * x - 15));
 }
 
+/** Damped response with a fixed end stop. Keep the jaws in order at zero. */
+export function settle(t: number, rebound = .042): number {
+  const p = clamp(t);
+  const strike = .57;
+  if (p < strike) return 1 - Math.cos(Math.PI * .5 * p / strike);
+  const tail = (p - strike) / (1 - strike);
+  return 1 - rebound * Math.abs(Math.sin(tail * Math.PI * 2)) * (1 - tail) ** 2;
+}
+
 /** Use the display clock. Carry fractional time across high-refresh frames
  * and discard accumulated lag when a background tab becomes visible. */
 export class FramePacer {
