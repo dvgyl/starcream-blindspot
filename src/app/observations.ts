@@ -43,7 +43,7 @@ export function observations(bytes: Uint8Array): Observations {
   return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as Observations;
 }
 
-export const auditStatus = "The slope and CPL bounds passed an independent computational audit for this distance model. The audit did not include external peer review.";
+export const auditStatus = "Claude Opus 5.5 checked the slope and CPL bounds for this distance model with separate code. The audit did not include external peer review.";
 
 export function millionths(value: number): string {
   const digits = String(Math.abs(value)).padStart(7, "0");

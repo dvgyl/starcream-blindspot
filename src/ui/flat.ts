@@ -1,6 +1,7 @@
 import "./flat.css";
 import type { FrameInput } from "../app/instrument.ts";
 import { field, nearest, stellar } from "../app/observations.ts";
+import { seriesNames } from "../app/readout.ts";
 import type { PulsarView, TablesView } from "../app/views.ts";
 import { el, label } from "./presentation.ts";
 
@@ -47,6 +48,12 @@ class Plot {
     this.add("circle",{cx:x,cy:y,r:r+5,fill:color,opacity:.21});
     this.add("circle",{cx:x,cy:y,r,fill:color,stroke:"var(--paper)","stroke-width":2});
   }
+  /** The gold series uses a diamond, so the two series differ in shape as well as colour. */
+  diamond(x: number, y: number, r=5, halo=true) {
+    const d = (s: number) => `M${x} ${y-s}L${x+s} ${y}L${x} ${y+s}L${x-s} ${y}Z`;
+    if (halo) this.add("path",{d:d(1.35*r+6),fill:gold,opacity:.21});
+    this.add("path",halo ? {d:d(1.35*r),fill:gold,stroke:"var(--paper)","stroke-width":2} : {d:d(1.35*r),fill:gold});
+  }
   text(x: number,y: number,value: string, color=ink,align="start",size=16) {
     const node = this.add("text",{x,y,fill:color,"font-size":size,"text-anchor":align,stroke:"var(--plate)","stroke-width":4,"paint-order":"stroke"});
     node.textContent = value.length > 52 ? value.slice(0,49)+"…" : value;
@@ -75,7 +82,7 @@ function tables(input: FrameInput, view: PulsarView | TablesView) {
   const grid = pulsar ? view.grid : view.x;
   const a = pulsar ? view.released : view.a;
   const b = pulsar ? view.stages.find(s => s.id === app.pulsarStage)!.weights : view.b;
-  const labels = pulsar ? ["Released","Marginal"] as const : view.labels;
+  const labels = seriesNames(input)!;
   const plot = new Plot(labels.join(" and ") + ". Relative weights by grid node.");
   const N = grid.length - 1;
   const at = (n: number) => N ? X(n/N) : X(.5);
@@ -99,9 +106,10 @@ function tables(input: FrameInput, view: PulsarView | TablesView) {
   } else {
     for (const [k, row] of [a,b].entries()) {
       const color = k===0 ? blue : gold;
-      const name = !pulsar && app.userTables.status === "example" && app.tablesExample === "galton"
-        ? labels[k]!.replace(/ \(928(?: children)?\)$/, "") : labels[k]!;
-      plot.text(k===0?x0:X(1),34,name.length > 21 ? name.slice(0,20)+"…" : name,color,k===0?"start":"end");
+      const name = labels[k]!;
+      if (k) plot.diamond(X(1)-5,28,4.4,false);
+      else plot.add("circle",{cx:x0+5,cy:28,r:5,fill:blue});
+      plot.text(k===0?x0+17:X(1)-17,34,name.length > 21 ? name.slice(0,20)+"…" : name,color,k===0?"start":"end");
       if (input.journey?.board) {
         const board = input.journey.board;
         const counts = k===0 ? board.blue : board.gold;
@@ -135,7 +143,7 @@ function tables(input: FrameInput, view: PulsarView | TablesView) {
     plot.line(at(index),55,at(index),295,ink,1.4);
     if (!i.common) {
       plot.point(at(index),Y(a[index]!),blue);
-      plot.point(at(index),Y(b[index]!));
+      plot.diamond(at(index),Y(b[index]!));
     }
   }
   plot.text(x0,320,fmt(grid[0]!));
@@ -154,7 +162,7 @@ function tables(input: FrameInput, view: PulsarView | TablesView) {
     const left = 300;
     const span = 307;
     const end = left+span*Number(amount)/limit;
-    plot.text(x0,413,"Gap  "+amount.replace(/^(\d+\.\d\d).*$/, "$1")+"%",gold);
+    plot.text(x0,413,"Unmatched  "+amount.replace(/^(\d+\.\d\d).*$/, "$1")+"%",gold);
     plot.line(left,407,left+span,407,edge,7);
     plot.add("rect",{x:left,y:403.5,width:end-left,height:7,fill:"url(#brass)"});
     plot.line(end,397,end,417,gold,2);

@@ -13,9 +13,9 @@ export const chapters = [
 export const flightSeconds = .92;
 
 export const tasks = [
-  ["Find bin 233", "Bins 233–457 have excess weight", "Use the magnifier. Move the prism to bin 233 on the released table.", "inspect-shortcut"],
-  ["Restore the dropped bins", "0.72% still has no match", "Use the right arrow to restore the bins.", "step-next"],
-  ["Preserve the weight", "The gap closed to 0%", "Advance the repair lever one more step.", "step-next"],
+  ["Find where the tables disagree", "Bins 233–457 have excess weight", "Use the magnifier. Move the prism to bin 233 on the released table.", "inspect-shortcut"],
+  ["Restore the missing bins", "0.72% still has no match", "Use the right arrow to restore the bins.", "step-next"],
+  ["Keep all the weight", "The gap closed to 0%", "Advance the repair lever one more step.", "step-next"],
   ["Change one proof digit", "Short by 1 unit", "Turn the brass wheel. It changes the stored cut only.", "edit-shortcut"],
   ["Find the gate at z = 0.295", "Pantheon+ gate found", "Use the magnifier. Move the light to 0.295 with no slope cap.", "inspect-shortcut"],
   ["Set the slope cap to 2", "The needle crossed zero", "Keep Pantheon+ selected. Use the right arrow to set λ ≤ 2.", "step-next"],

@@ -1,5 +1,5 @@
 import type { FrameInput, ObservatoryActions } from "../app/instrument.ts";
-import { field, stellar } from "../app/observations.ts";
+import { readout } from "../app/readout.ts";
 import { PULSAR_STAGES } from "../app/state.ts";
 import type { ChamberId } from "../app/state.ts";
 import type { PanelActions } from "./controls.ts";
@@ -72,33 +72,26 @@ export function headline(input: FrameInput) {
   text(control("room-menu").querySelector("span")!,names[app.chamber]);
   for (const id of palettes) control(id).setAttribute("aria-pressed",String(id===(i.space?"space":i.daylight?"daylight":"darkroom")));
   const slot = i.common ? "detail" : "primary";
-  const v = app.verdicts[slot];
-  const result = v?.status === "done" && v.engines?.consensus !== "mismatch" ? v.result : undefined;
   const tables = app.chamber === "tables";
-  const hero = (context: string, value: string, description: string, note = "") => {
-    text(el("kicker"),context);
-    const title = el("title");
-    const unit = value.endsWith("%") ? "%" : "";
-    if (title.textContent !== value) {
-      title.replaceChildren(unit ? value.slice(0,-1) : value);
-      if (unit) title.append(label("span",unit));
-    }
-    title.classList.toggle("words", !/[\d]/.test(value));
-    title.setAttribute("aria-label",titles[app.chamber]+". "+value+" "+description);
-    text(el("discovery"),description);
-    el("indicator-note").hidden = !note;
-    text(el("indicator-note"),note);
-  };
+  const r = readout(input);
+  text(el("kicker"),r.context);
+  const title = el("title");
+  const unit = r.value.endsWith("%") ? "%" : "";
+  if (title.textContent !== r.value) {
+    title.replaceChildren(unit ? r.value.slice(0,-1) : r.value);
+    if (unit) title.append(label("span",unit));
+  }
+  title.classList.toggle("words", !/[\d]/.test(r.value));
+  title.setAttribute("aria-label",titles[app.chamber]+". "+r.value+" "+r.description);
+  text(el("discovery"),r.description);
+  el("indicator-note").hidden = !r.note;
+  text(el("indicator-note"),r.note);
+  const legend = el("legend");
+  legend.hidden = !r.legend;
+  if (r.legend) r.legend.forEach((name,k) => text(legend.children[k]!.querySelector("span")!,name));
   let name = "", n=0, count=2;
   if (app.chamber === "pulsar" || tables) {
     const local = app.userTables;
-    const context = !tables ? "PSR J0740+6620" : local.status === "example" ? app.tablesExample === "galton" ? "Galton · 1886" : "PSR J0740+6620" : local.name;
-    const amount = result?.display[i.common ? "common_minimum_percent_lower" : "unmatched_percent_lower"];
-    const percent = amount?.replace(/^(\d+\.\d\d).*$/, "$1");
-    if (tables && local.status === "error") hero("Your tables","Check file","Choose a CSV or JSON table.");
-    else if (percent === undefined) hero(context,"Checking…","");
-    else if (result?.verdict === "fits") hero(context,"0%","All weight matched");
-    else hero(context,percent+"%",i.common ? "Common minimum" : "Unmatched weight");
     if (!tables) {
       n = PULSAR_STAGES.indexOf(app.pulsarStage);
       count = 3;
@@ -109,20 +102,10 @@ export function headline(input: FrameInput) {
       count = local.status === "example" ? 2 : 0;
     }
   } else if (app.chamber === "cosmology") {
-    const f = field(input);
-    const context = { BAO: "BAO + CMB",Pantheon:"Pantheon+",Union:"Union3.1",Dovekie:"DES-Dovekie" }[app.cosmoCatalog];
-    if (f) {
-      const value = (f.mark<0?"−":"+")+Math.abs(f.mark).toFixed(2);
-      hero(context,value, f.capped ? "Δχ² · reference" : "Δχ² · witness",
-        f.extra ? "Distance model · Audited offline" : "");
-    } else hero(context,"Checking…","");
     count = 3;
     n = [0,2,1].indexOf(i.slope);
     name = i.slope===0 ? "No slope cap" : "λ ≤ "+i.slope;
   } else {
-    const s = stellar(input);
-    if (s) hero(i.bracket==="fixed"?"Fixed crust":"Variable layers",s.bracket.reductionPercent+"%","Bracket reduction");
-    else hero("Neutron star","Checking…","");
     n = Number(i.star === "star14");
     name = n ? "1.4 M☉" : "2.08 M☉";
   }

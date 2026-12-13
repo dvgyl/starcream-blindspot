@@ -1,7 +1,9 @@
 import type { AppStore, ChamberId, SlotName } from "../app/state.ts";
 import { tamperSlot } from "../app/state.ts";
 import type { FrameInput } from "../app/instrument.ts";
+import { readout } from "../app/readout.ts";
 import type { VerdictState } from "../worker/client.ts";
+import type { EngineReport } from "../worker/protocol.ts";
 
 export const el = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 export const control = (id: string): HTMLButtonElement => el<HTMLButtonElement>(id);
@@ -28,6 +30,13 @@ export function label(tag: string, content: string, className = ""): HTMLElement
   return item;
 }
 
+/** The badge beside the engine times. It must read correctly next to any verdict, including Check failed. */
+export const CONSENSUS_LABELS: Readonly<Record<EngineReport["consensus"], string>> = {
+  matched: "✓ Engines agree",
+  "ts-only": "TS only",
+  mismatch: "⚠ Mismatch",
+};
+
 export function engineStrip(node: HTMLElement, v?: VerdictState) {
   node.replaceChildren();
   delete node.dataset.consensus;
@@ -42,11 +51,9 @@ export function engineStrip(node: HTMLElement, v?: VerdictState) {
     el.append(label("b", ms(value)));
     return el;
   };
-  const match = e.consensus === "matched";
-  const caption = match ? "✓ Matched" : e.consensus === "ts-only" ? "TS only" : "⚠ Mismatch";
   node.append(pill("TS BigInt", e.tsMs));
   if (e.wasmMs !== undefined) node.append(pill("Rust WASM", e.wasmMs));
-  const badge = label("span", caption, "match");
+  const badge = label("span", CONSENSUS_LABELS[e.consensus], "match");
   badge.title = e.message ?? "Both engines returned identical bytes.";
   node.dataset.consensus = e.consensus;
   node.append(badge);
@@ -61,6 +68,7 @@ export function showEvidence(store: AppStore, input: FrameInput) {
   text(el("verdict"), store.verdictLabel(slot) ?? (invalid ? "⚠ Cannot read the table" : "Checking…"));
   text(el("headline"), v?.status === "done" ? v.result.headline.replace(/^Check failed · /, "") : v?.status === "failed" ? v.reason : "");
   el("evidence").dataset.outcome = v?.status === "done" ? v.result.verdict : v?.status ?? "idle";
+  el("evidence").dataset.tone = readout(input).expected ? "expected" : "";
   text(el("scope"), h.scope);
   text(el("meta"), store.metadata(slot) ?? "");
   engineStrip(el("consensus"), v);

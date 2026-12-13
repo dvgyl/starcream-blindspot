@@ -6,7 +6,7 @@ A proof file records a calculation and its assumptions. The browser can check th
 
 TypeScript BigInt and Rust WebAssembly (WASM) use exact integers. They share the input reader. Each engine computes its own result for the five observatory checks. The worker compares the complete canonical output, including the verdict and exact values. The workbench reports the time for each engine after input preparation. These times exclude file loading and drawing.
 
-**Matched** can appear beside **Check failed**. This means both engines found the same error. The Brass Proof Wheel changes one stored integer by one unit. The loupe displays the claimed and computed values. Restoring the digit repeats the check.
+**✓ Engines agree** can appear beside **Check failed**. This means both engines found the same error. The Brass Proof Wheel changes one stored integer by one unit. The loupe displays the claimed and computed values. Restoring the digit repeats the check.
 
 A difference between the engines, a damaged module or a WASM trap blocks proof export. If the browser lacks WebAssembly, the workbench identifies the TypeScript result with **TS only**. The same label applies to proof types outside the five Rust checks.
 
@@ -16,7 +16,9 @@ The Star-Map Atlas, shutter settings, glass fracture and star surfaces illustrat
 
 ## Pulsar mass tables
 
-The 2019 Green Bank Observatory announcement concerned the 2.14 M☉ measurement by Cromartie and colleagues. Starcream uses the later 2.08 M☉ release by Fonseca and colleagues, [Zenodo 4773599](https://zenodo.org/records/4773599).
+The Green Bank Observatory press release of 16 September 2019 reported 2.17 M☉. The published paper by Cromartie and colleagues in *Nature Astronomy* reported 2.14 M☉. Starcream checks the May 2021 follow-up archive by Fonseca and colleagues, which gives 2.08 M☉, [Zenodo 4773599](https://zenodo.org/records/4773599).
+
+The archive gives the pulsar mass in two tables. The blue series, **1D mass table**, is `pdf_M1`. The gold series, **From 2D table**, is the M1 marginal of `pdf2D_M2M1`. After a repair step, the gold series is the **Reconstructed table**.
 
 The browser checks all 500 mass bins. Each value can move to either edge of its midpoint cell. A group of bins has more weight than all the cells it can reach. This excess gives a lower bound on unmatched weight, called a Hall cut.
 
@@ -29,7 +31,9 @@ The browser checks all 500 mass bins. Each value can move to either edge of its 
 
 DMX3.0 alone reaches the common minimum. The reconstruction averages Jacobian-weighted heights in each M1 bin. It then omits the highest occupied M1 bin in each M2 row. The resulting distributions differ from the releases by less than 8 × 10⁻¹⁴ in total variation. The archives cannot identify the production code or its authors’ intent.
 
-The weights describe a posterior distribution. The discrepancy gives no evidence against the published mass. The allowed weight above 2.08 M☉ in `pdf_M1` ranges from 49.74% to 50.65%.
+The mismatch has a measurable consequence. Above 2.08 M☉, the 1D mass table allows 49.74–50.65% of the weight. The marginal from the 2D table allows 54.57–55.71%. The two released tables differ there by at least 3.91886 percentage points.
+
+The weights describe a posterior distribution. The discrepancy is a property of the released tables. It gives no evidence against the published mass. Starcream makes no claim about later papers that used these tables.
 
 ## Dark energy
 
@@ -51,7 +55,7 @@ The reversal holds for a distance surrogate. This model samples BAO at one effec
 
 The surrogate uses a trilinear ruler grid and a fixed early cosmic microwave background Gaussian constraint. The ruler grid assumes standard physics before recombination. The slope proof limits the scalar density ratio to 10⁻⁷ at recombination. That condition alone gives no such limit at earlier times.
 
-The [independent computational audit](https://github.com/dvgyl/starcream/blob/ca4784a3b4077e00c2918fa8b13d08c555e9ede0/research/2026-12-12-cosmo-theorem/OPUS_AUDIT.md) confirmed the slope bounds with these caveats and confirmed the global CPL bounds. The audit did not include external peer review. These results give no statistical significance level or p-value. The three supernova catalogues share objects. Combining their rows would count some supernovae more than once. The fields give H₀ values of 65.6–68.0 km/s/Mpc and do not resolve the Hubble tension.
+Claude Opus 5.5 checked these bounds with separate code. The audit did not include external peer review. The [audit report](https://github.com/dvgyl/starcream/blob/ca4784a3b4077e00c2918fa8b13d08c555e9ede0/research/2026-12-12-cosmo-theorem/OPUS_AUDIT.md) confirmed the slope bounds with these caveats and confirmed the global CPL bounds. These results give no statistical significance level or p-value. The three supernova catalogues share objects. Combining their rows would count some supernovae more than once. The fields give H₀ values of 65.6–68.0 km/s/Mpc and do not resolve the Hubble tension.
 
 ## Dense matter
 
@@ -70,6 +74,6 @@ The variable-layer example has a self-bound surface. Its energy density is 159.4
 
 ## Your tables
 
-The browser checks the supplied weights on one increasing grid. Each column must have a positive total. The result gives the smallest share that cannot match under the closed-cell rule. It has no statistical confidence level. Galton’s 1886 table gives 57/464. The same calculation checks each move in the weight puzzles.
+The browser checks the supplied weights on one increasing grid. Each column must have a positive total. The result gives the smallest share that cannot match under the closed-cell rule. It has no statistical confidence level. Galton’s 1886 table gives 57/464. This difference is expected. Averages of two parents vary less than individual heights. The browser still reports the mathematical verdict **✕ Excluded / Disagrees** and shows it in neutral colours. The same calculation checks each move in the weight puzzles.
 
 Local files stay on the device. Journey saves completion flags in browser storage. The held-out lens data remain sealed and outside this repository.

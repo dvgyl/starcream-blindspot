@@ -28,6 +28,7 @@ body:has(#workbench[open]) { overflow: hidden; }
 #proof-content .drawer-meta { margin-bottom: 0; }
 #proof-content .file-error, #proof-content [data-matches="false"], #proof-content [data-ok="false"] strong,
 .engine-result:is([data-verdict="excluded"],[data-verdict="check-failed"]) strong { color: var(--vermilion); }
+.engine-card[data-tone="expected"] .engine-result[data-verdict="excluded"] strong { color: var(--ink); }
 .slot-options { display: flex; gap: 3px; border: 1px solid var(--fine); border-radius: 26px; padding: 2px; margin: 14px 0 19px; }
 .slot-options button { flex: 1; font-size: 14px; padding: 0 7px; border-radius: 23px; color: var(--soft); }
 .slot-options button[aria-pressed="true"] { background: #d59d4921; color: var(--gold); font-weight: 500; }

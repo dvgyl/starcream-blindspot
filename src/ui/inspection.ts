@@ -1,6 +1,7 @@
 import type { FrameInput } from "../app/instrument.ts";
 import { readingNumber as number } from "../app/journey.ts";
 import { field, nearest, stellar } from "../app/observations.ts";
+import { isGalton, seriesNames } from "../app/readout.ts";
 import type { PanelActions } from "./controls.ts";
 import { control, el, label, text } from "./presentation.ts";
 
@@ -59,14 +60,23 @@ function setup(input: FrameInput, actions: PanelActions) {
 
 function fraction(n: number) { return Number.isFinite(n) ? (100 * n).toFixed(4) + "%" : "—"; }
 
-function read(rangeSize: number, at: number, name: string, data: string, note: string) {
+/** A pair of rows gives the blue and gold series values, each with the legend mark. */
+function read(rangeSize: number, at: number, name: string, data: string | readonly [string, string], note: string) {
   const range = el<HTMLInputElement>("scrub");
   range.max = String(Math.max(1, rangeSize));
   range.disabled = !rangeSize;
   range.value = String(Math.round(at * rangeSize));
-  range.setAttribute("aria-valuetext", name + " · " + data);
+  const content = typeof data === "string" ? data : data.join(" · ");
+  range.setAttribute("aria-valuetext", name + " · " + content);
   const reading = el("reading");
-  if (reading.textContent !== name + data) reading.replaceChildren(label("b", name), label("span", data));
+  if (reading.dataset.text !== name + content) {
+    reading.dataset.text = name + content;
+    reading.replaceChildren(label("b", name), ...(typeof data === "string" ? [label("span", data)] : data.map((row, k) => {
+      const line = label("span", "", "series");
+      line.append(label("i", "", k ? "series-mark gold" : "series-mark"), row);
+      return line;
+    })));
+  }
   text(el("probe-note"), note);
 }
 
@@ -103,8 +113,9 @@ export function inspect(input: FrameInput, actions: PanelActions) {
       annotate("probe", amount === undefined ? "Checking…" : amount + "%");
       const stage = view.stages.find(s => s.id === app.pulsarStage)!;
       const atCut = (i.common || app.pulsarStage === "official") && n === cut.sourceNodes[0];
+      const [blue, gold] = seriesNames(input)!;
       const values = i.common ? view.models.map(m => m.name + " " + fraction(m.pdfM1[n]!)).join(" · ")
-        : "Released " + fraction(view.released[n]!) + " · Marginal " + fraction(stage.weights[n]!);
+        : [blue + " " + fraction(view.released[n]!), gold + " " + fraction(stage.weights[n]!)] as const;
       const note = atCut ? cut.sourceNodes.join("–") + " → " + cut.destinationNodes.join("–") + ". This region contains more weight than its neighbors can accept."
         : "Closed cell " + view.cells.lower[n]!.toFixed(5) + "–" + view.cells.upper[n]!.toFixed(5) + " M☉.";
       read(499, i.probe, `Bin ${n}  ·  ${view.grid[n]!.toFixed(5)} M☉`, values, note + (i.common && floor ? ` ${view.commonCut.attainedBy} sets the ${floor}% minimum.` : ""));
@@ -115,11 +126,12 @@ export function inspect(input: FrameInput, actions: PanelActions) {
     case "tables": {
       const last = view.x.length - 1;
       const n = Math.round(i.probe * last);
-      const galton = app.userTables.status === "example" && app.tablesExample === "galton";
+      const galton = isGalton(input);
       const unmatched = live?.values.unmatched_fraction;
       annotate("probe", !unmatched ? "Checking…" : unmatched.length < 16 ? unmatched : live!.display.unmatched_percent_lower + "%");
-      const values = galton ? `${Math.round(view.a[n]! * 928)} children · ${Math.round(view.b[n]! * 928)} mid-parents`
-        : `${view.labels[0]} ${fraction(view.a[n]!)} · ${view.labels[1]} ${fraction(view.b[n]!)}`;
+      const [blue, gold] = seriesNames(input)!;
+      const values = galton ? [`${Math.round(view.a[n]! * 928)} children`, `${Math.round(view.b[n]! * 928)} mid-parents`] as const
+        : [`${blue} ${fraction(view.a[n]!)}`, `${gold} ${fraction(view.b[n]!)}`] as const;
       read(last, i.probe, `${number(view.x[n]!)} ${view.unit}`, values, galton && n === 0
         ? "The five children at 61.7 inches have no compatible mid-parent destination."
         : `Row ${n + 1} of ${last+1}. The closed cell extends from ${number(view.cells.lower[n]!)} to ${number(view.cells.upper[n]!)}.`);

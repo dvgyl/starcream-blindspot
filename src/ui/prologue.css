@@ -11,6 +11,8 @@
   --gold: #f4cc89;
   --side: clamp(14px,4vw,90px);
   --top: clamp(12px,4dvh,56px);
+  --mark: clamp(46px,min(12vw,11dvh),154px);
+  --mark-y: 11.5%;
   color: #fff9ef; border: none; padding: 0;
   width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;
   background: linear-gradient(#030812cf, #030812a8 17%, transparent 32%, transparent 71%, #030812d9);
@@ -27,8 +29,14 @@
 #mode { font-size: 14px; padding: 0 17px; }
 #mode svg { width: 17px; }
 #opening {
-  position: absolute; top: 11.5%; left: 50%; translate: -50% -50%; outline: none;
-  font-size: clamp(46px,min(12vw,11dvh),154px); text-shadow: 0 3px 26px #03081270;
+  position: absolute; top: var(--mark-y); left: 50%; translate: -50% -50%; outline: none;
+  font-size: var(--mark); text-shadow: 0 3px 26px #03081270;
+}
+#tagline {
+  position: absolute; top: calc(var(--mark-y) + var(--mark) * .47); left: 50%; translate: -50% 0;
+  width: max-content; max-width: calc(100% - 2 * var(--side)); text-align: center; text-wrap: balance;
+  font: 400 clamp(15px,1.3vw,21px)/1.35 var(--sans); letter-spacing: -.012em; color: #fff9ef;
+  text-shadow: 0 1px 2px #030812, 0 0 18px #030812d0;
 }
 .entry-actions { bottom: 6.5%; left: 50%; translate: -50% 0; white-space: nowrap; }
 .entry-actions button { min-height: 52px; font-size: clamp(15px,1.12vw,19px); padding: 0 1.6em; font-weight: 510; }
@@ -54,17 +62,16 @@
 #first-result { display: block; color: var(--gold); }
 [data-prologue][data-view="flat"] #flat-panel { inset: 20% 4%; }
 @media (max-width:1300px) {
-  #prologue:has(#route:popover-open) #opening { visibility: hidden; }
+  #prologue:has(#route:popover-open) :is(#opening,#tagline) { visibility: hidden; }
 }
 @media (max-width:819px) {
-  #prologue { --top: 14px; background: linear-gradient(#030812cc 22%,transparent 35%,transparent 68%,#030812dd); }
-  #opening { top: 18%; font-size: min(16vw,10dvh); }
+  #prologue { --top: 14px; --mark: min(16vw,10dvh); --mark-y: 18%; background: linear-gradient(#030812cc 22%,transparent 35%,transparent 68%,#030812dd); }
   #mode { font-size: 13px; padding: 0 14px; }
   .entry-actions { bottom: 10%; }
   .entry-actions button { min-height: 48px; padding: 0 1.28em; }
   [data-prologue][data-view="flat"] #flat-panel { inset: 24% 4% 20%; }
 }
 @media (max-height:520px) {
-  #opening { top: 12%; font-size: min(9vw,12dvh); }
+  #prologue { --mark: min(9vw,12dvh); --mark-y: 12%; }
   .entry-actions { bottom: 4%; }
 }

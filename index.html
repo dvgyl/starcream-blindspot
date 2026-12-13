@@ -5,6 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#151615" />
     <meta name="description" content="Check the numbers behind a pulsar mass, a dark energy bound and a neutron star. Compare your own tables in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="starcream" />
+    <meta property="og:title" content="Starcream — Check the numbers behind scientific claims" />
+    <meta property="og:description" content="Exact-integer browser verification for published scientific tables. Powered by TypeScript BigInt and a 54.8 kB Rust WebAssembly engine." />
+    <meta property="og:url" content="https://starcream-blindspot.dvgyl.workers.dev/" />
+    <meta property="og:image" content="https://starcream-blindspot.dvgyl.workers.dev/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Starcream observatory compares two pulsar mass tables. At least 4.16% of the weight cannot match." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Starcream — Check the numbers behind scientific claims" />
+    <meta name="twitter:description" content="Exact-integer browser verification for published scientific tables. Powered by TypeScript BigInt and a 54.8 kB Rust WebAssembly engine." />
+    <meta name="twitter:image" content="https://starcream-blindspot.dvgyl.workers.dev/og-card.png" />
+    <meta name="twitter:image:alt" content="The Starcream observatory compares two pulsar mass tables. At least 4.16% of the weight cannot match." />
     <link rel="icon" href="./mark.svg" type="image/svg+xml" />
     <title>starcream</title>
   </head>
@@ -87,6 +101,10 @@
           <h1 id="title">Pulsar</h1>
           <p id="discovery"></p>
           <p id="indicator-note" hidden></p>
+          <ul id="legend" aria-label="Series" hidden>
+            <li><i class="series-mark" aria-hidden="true"></i><span></span></li>
+            <li><i class="series-mark gold" aria-hidden="true"></i><span></span></li>
+          </ul>
         </div>
         <aside id="adjustments" class="flyout" aria-label="Instrument" hidden>
           <header><h2 id="instrument-name">The missing weight</h2>
@@ -148,6 +166,7 @@
         <button id="return" hidden aria-label="Return to the observatory"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
       </header>
       <h2 class="wordmark" id="opening" tabindex="-1" autofocus>starcream</h2>
+      <p id="tagline">Check whether published scientific tables agree.</p>
       <div class="entry-actions">
         <button id="embark">Begin journey <svg viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></svg></button>
         <button id="explore">Explore</button>

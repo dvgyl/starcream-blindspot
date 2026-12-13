@@ -1,5 +1,6 @@
 import { field, millionths, OBSERVATIONS, auditStatus, stellar } from "../app/observations.ts";
 import type { FrameInput } from "../app/instrument.ts";
+import { isGalton, readout, seriesNames } from "../app/readout.ts";
 import { SLOT_ROLES, SLOTS } from "../app/state.ts";
 import type { AppStore, SlotName } from "../app/state.ts";
 import { canonicalJson } from "../exact/digest.ts";
@@ -7,6 +8,10 @@ import { parityView, VERDICT_LABELS } from "../evidence/result.ts";
 import type { VerdictState } from "../worker/client.ts";
 import { WASM_SHA256 } from "../worker/wasm-pin.ts";
 import { engineStrip, label } from "./presentation.ts";
+
+/** Pulsar weight above 2.08 M☉ when each value can move inside its closed cell. */
+export const PULSAR_TAIL = "Above 2.08 M☉, the 1D mass table allows 49.74–50.65% of the weight. The marginal from the 2D table allows 54.57–55.71%. The two released tables differ there by at least 3.92 percentage points. This gives no evidence against the published mass.";
+export const GALTON_EXPECTED = "This difference is expected. Averages of two parents vary less than individual heights.";
 
 const limit = "Someone who edits both a witness and its stored bounds can pass the arithmetic check alone; our pinned SHA-256 manifest catches altered files. Neither check proves that the underlying physics model or instrument calibration is true.";
 
@@ -92,12 +97,13 @@ function research(input: FrameInput): HTMLElement[] {
     case "pulsar": {
       const attribution = view.attribution;
       const panel = section("The two mass tables",
-        "Blue glass shows the released mass distribution. Gold glass shows the marginal from the two-mass table at the selected repair step.",
+        "Blue glass shows the 1D mass table (pdf_M1). Gold glass shows the marginal from the 2D table (pdf2D_M2M1). After a repair step, gold shows the reconstructed table.",
         "Each blade is one bin. A closed cell includes the two midpoints next to its bin. Only cells that touch can exchange weight. The motion switch shows those limits. Both checks always use them.",
         "At the released cut, bins 233–457 can send weight only to bins 232–458. The excess sets a lower bound on the unmatched weight.",
-        "The minimum for a common mixture of three timing models uses bins 229–457 and 228–458. DMX3.0 attains that minimum.");
+        "The minimum for a common mixture of three timing models uses bins 229–457 and 228–458. DMX3.0 attains that minimum.",
+        PULSAR_TAIL);
       const sources = section("Source",attribution.creator,link(attribution.title,attribution.source),attribution.license,
-        "The team summed and normalized the tables, reconstructed two transfers and compared the weights. The original archives are unchanged.");
+        "Starcream summed and normalized the tables, reconstructed two transfers and compared the weights. The original archives are unchanged.");
       return [panel,sources];
     }
     case "cosmology": {
@@ -114,7 +120,7 @@ function research(input: FrameInput): HTMLElement[] {
         "The audit reproduced both capped Pantheon+ fields. None of 106 searches violated a slope bound. An independent parser found no gaps in the four CPL partitions.",
         "The dial uses the new records. The browser checks their file digest. It does not replay the new global proofs.",
         "The distance model uses a trilinear ruler grid and a fixed Gaussian constraint. The scalar density ratio at recombination is at most 10⁻⁷. The ruler grid omits scalar energy before recombination.",
-        "CPL means the Chevallier–Polarski–Linder model. The search covers w₀ from −3 to 1 and wₐ from −8 to 4. A negative Δχ² favors the canonical field. A positive value favors CPL.",
+        "CPL means the Chevallier–Polarski–Linder model. The search covers w₀ from −3 to 1 and wₐ from −8 to 4. Δχ² is the difference in model fit. A negative Δχ² favours the canonical field. A positive value favours CPL.",
         reading("CPL χ²",interval(extra.cpl)),reading("Uncapped witness χ² ≤",millionths(extra.witness)),
         reading("Witness upper minus CPL upper",millionths(extra.difference)),
         reading("Uncapped Δχ² ≤",millionths(extra.ceiling)),
@@ -139,11 +145,12 @@ function research(input: FrameInput): HTMLElement[] {
       return [panel];
     }
     case "tables": {
+      const [blue, gold] = seriesNames(input)!;
       const info = section("The table pair",view.title,view.question,
-        "The blue and gold columns show "+view.labels[0]+" and "+view.labels[1]+". The display normalizes each column. Horizontal positions follow row order.");
+        "The blue and gold columns show "+blue+" and "+gold+". The display normalizes each column. Horizontal positions follow row order.");
       if (view.reading) info.append(label("p",view.reading));
       if (view.source) info.append(link(view.source.citation,view.source.url),label("p",view.source.licence));
-      if (input.app.userTables.status === "example" && input.app.tablesExample === "galton") {
+      if (isGalton(input)) {
         info.append(label("p","The five children at 61.7 inches have no compatible mid-parent destination. The total unmatched share is 57/464, about 12.28%."));
         info.append(label("p","Galton multiplied female heights by 1.08 before he made the table. The mid-parent height is the mean of the two parent heights."));
       }
@@ -166,7 +173,13 @@ export function proofPage(host: HTMLElement, store: AppStore, input: FrameInput,
     host.append(choices);
   }
   if (trace) host.append(label("p",SLOT_ROLES[app.chamber][slot] ?? slot,"drawer-subtitle"));
-  host.append(engineCard(v,store.metadata(slot)));
+  const card = engineCard(v,store.metadata(slot));
+  if (readout(input).expected) card.dataset.tone = "expected";
+  host.append(card);
+  if (!trace && v?.status === "done" && !app.imported) {
+    if (isGalton(input)) host.append(label("p",GALTON_EXPECTED,"drawer-subtitle"));
+    else if (app.chamber === "pulsar" && slot === "primary" && app.pulsarStage === "official") host.append(label("p",PULSAR_TAIL,"drawer-subtitle"));
+  }
   if (v?.status === "done") {
     const source = store.exportProof(slot);
     if (source) {
@@ -210,8 +223,12 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
     return;
   }
   const { records, m2 } = input.observations.sweep;
-  const full = records.filter(r=>r.status==="PASS").length;
-  const structure = records.filter(r=>r.status==="PASS (structure only)").length;
+  const tally = (test: (status: string) => boolean) => records.filter(r=>test(r.status)).length;
+  const full = tally(s=>s==="PASS");
+  const structure = tally(s=>s==="PASS (structure only)");
+  const findings = tally(s=>s==="FINDING");
+  const noGrids = tally(s=>s.startsWith("NO-COMPARABLE-GRIDS"));
+  const excluded = tally(s=>s.startsWith("EXCLUDED"));
   const noGls = m2.filter(m=>m.archive.includes(".noGLS.") && m.enclosure[0]>0).length;
   const average = m2.find(r=>r.archive.endsWith("6620.ModelAveraged.npz"))!;
   const share = (average.enclosure[0]/1e10).toFixed(2);
@@ -223,7 +240,7 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
   lead.append(label("p","Unmatched share in units of 10⁻¹²"));
   for (const sample of m2) lead.append(reading(sample.archive.replace("gridPDFs.J0740+6620.","").replace(".npz",""),"["+sample.enclosure.join(", ")+"]"));
   const list = section("Public releases",
-    `Of ${records.length} records, ${full} passed their full checks. Another ${structure} passed a structure check only. The sweep includes NICER, NANOGrav, GWTC-3 and equation-of-state data.`,
+    `The sweep examined ${records.length} public records: ${full} full passes, ${structure} structure-only pass, ${findings} finding (Zenodo 4773599), ${noGrids} without comparable grids and ${excluded} excluded for a missing licence. The records include NICER, NANOGrav, GWTC-3 and equation-of-state data.`,
     "A release without comparable grids has no transport result.");
   for (const row of records) {
     const item = label("div","","record-row");

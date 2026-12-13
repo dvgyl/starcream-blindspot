@@ -118,6 +118,7 @@ body, .mast, #evidence { transition: background-color .55s ease, color .37s; }
 .result { flex: 1; gap: 8px 17px; flex-wrap: wrap; min-width: 0; }
 #verdict { font-weight: 500; font-size: 16px; white-space: nowrap; color: var(--gold); }
 :is([data-outcome="check-failed"], [data-outcome="excluded"]) #verdict { color: var(--vermilion); }
+[data-tone="expected"][data-outcome="excluded"] #verdict { color: var(--ink); }
 #headline { font-size: 15px; color: var(--ink); }
 #consensus { gap: 7px; flex-shrink: 0; font: 12px var(--sans); color: var(--soft); }
 .engine, .match { display: inline-flex; align-items: center; gap: 6px; }
@@ -245,6 +246,11 @@ h1 span { font-size: .67em; vertical-align: .34em; margin-left: .04em; letter-sp
 h1.words { font-size: clamp(29px,3.5vw,58px); letter-spacing: -.046em; }
 #discovery { font-size: clamp(14px,1.02vw,18px); letter-spacing: -.021em; color: var(--soft); }
 #indicator-note { font: 12px/1.5 var(--sans); color: var(--muted); margin-top: 11px; }
+#legend { list-style: none; padding: 0; margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 17px; font: 13px/1.45 var(--sans); color: var(--soft); }
+#legend li, .inspection-value .series { display: inline-flex; align-items: center; gap: 8px; }
+.series-mark { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--cool); }
+.series-mark.gold { width: 8px; height: 8px; border-radius: 1px; rotate: 45deg; background: var(--gold); }
+#stage.inspecting :is(#indicator-note,#legend) { display: none; }
 .dock {
   position: absolute; bottom: var(--air); left: 50%; transform: translateX(-50%); gap: 5px;
   color: var(--ink); padding: 5px; border-radius: 34px; background: var(--frost);
@@ -292,6 +298,7 @@ h1.words { font-size: clamp(29px,3.5vw,58px); letter-spacing: -.046em; }
   h1 { font-size: clamp(46px,12vw,64px); margin: 6px 0; }
   #discovery { font-size: 14px; }
   #indicator-note { margin-top: 5px; }
+  #legend { justify-content: center; margin-top: 7px; font-size: 12px; }
   .dock { bottom: var(--air); gap: 1px; }
   #stage-control { min-width: 105px; max-width: 114px; font-size: 13px; padding: 4px; }
   #inspect-shortcut,#edit-shortcut,#upload-shortcut,#open-proof { min-width: 46px; min-height: 46px; }
