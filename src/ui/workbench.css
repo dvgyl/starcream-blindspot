@@ -59,6 +59,14 @@ body:has(#workbench[open]) { overflow: hidden; }
 .record-row a { display: block; }
 .value-row span { color: var(--muted); }
 .value-row code { text-align: right; }
+.matrix-table { width: 100%; border-collapse: collapse; margin: 11px 0; font: 12px/1.45 var(--mono); }
+.matrix-table th, .matrix-table td { padding: 7px 5px; border-top: 1px solid var(--fine); text-align: right; white-space: nowrap; }
+.matrix-table th:first-child { text-align: left; font-family: var(--sans); font-weight: 500; color: var(--ink); }
+.matrix-table thead th { border-top: 0; color: var(--muted); font-weight: 500; }
+.matrix-table td[data-tier="zero"] { color: #7ee2b8; }
+.matrix-table td[data-tier="small"] { color: var(--gold); }
+.matrix-table td[data-tier="large"] { color: var(--vermilion); font-weight: 600; }
+:root[data-environment="daylight"] .matrix-table td[data-tier="zero"] { color: #0f5c3a; }
 #proof-content a { display: block; font-size: 14px; margin: 5px 0; }
 .drawer-section { margin: 24px 0 0; border-top: 1px solid var(--edge); padding: 21px 0 0; }
 .drawer-section:first-child { border: 0; padding-top: 0; }

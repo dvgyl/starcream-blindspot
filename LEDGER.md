@@ -7,7 +7,7 @@ Starcream is the work of a solo developer with AI assistance. Blind Spot 2026 an
 | Area | Before the event | During the event |
 |---|---|---|
 | Location | The research archive `dvgyl/starcream` | This repository |
-| Pulsar | The 4.162% cut in Zenodo 4773599, the 3.9189 percentage-point gap at 2.08 M☉ and the DMX3.0 value | A fresh extraction of the Zenodo files, a repeat of the earlier calculations, the two-step reconstruction and the common-mixture theorem |
+| Pulsar | The 4.162% cut in Zenodo 4773599, the 3.9189 percentage-point gap at 2.08 M☉ and the DMX3.0 value | A fresh extraction of the Zenodo files, a repeat of the earlier calculations, the two-step reconstruction, the common-mixture theorem, the 96-pair archive consistency matrix, the public `PSRpy` `np.arange` replay (`TV ≤ 5.7 × 10⁻¹⁷`), and the NICER latent-exposure audit |
 | Dark energy | No earlier result | The distance model, field examples, certificates and slope bounds. The offline audit is in the research archive. |
 | Dense matter | The interval code in `integer_intervals.py`, `eos.py` and `validated_tov.py`, and the brackets [1.583394, 1.595] and [1.583394, 1.700] | New equations of state, upper-bound partitions and brackets. The offline calculation reused the earlier interval code. |
 | Software | No application code | The TypeScript, Rust and Python engines, the 3D Browser Observatory, the Journey, the proof workbench and Flat view |
@@ -18,7 +18,7 @@ Git records the source revisions. Three commits have the same timestamp, `2026-1
 
 ## Software
 
-All application code was written during the event. The developer retains the rights to the code. The source data and libraries keep their original licences.
+All application code was written during the event and is released under the [MIT Licence](LICENSE). The source data and libraries keep their original licences.
 
 | Component | Source and purpose |
 |---|---|
@@ -51,9 +51,9 @@ The first four records are in `public/evidence/event/`. The fifth is in `public/
 
 **Dense matter.** The new equations of state, upper-bound partitions and brackets use the published pressure band and crust inputs. The offline calculation reused the existing `integer_intervals.py`, `eos.py` and `validated_tov.py`. The earlier brackets were [1.583394, 1.595] and [1.583394, 1.700]. The site contains the new results.
 
-**Your tables.** The public-domain Galton table contains 928 pairs of child and mid-parent heights. The local reader, proof export and recheck, and practice tables were built during the event.
+**Your tables.** The public-domain Galton table contains 928 pairs of child and mid-parent heights. The local CSV/TSV/JSON and non-executing `.npz` reader, 2D matrix marginalizer, custom threshold query (`X ≥ T`), Markdown referee report export, proof export/recheck, and practice tables were built during the event.
 
-**Release sweep.** The supplement lists 21 public records. Nine passed their full checks. One passed a structure check only. One gave the finding in Zenodo 4773599. Nine had no comparable grids. One was excluded because it states no licence. A record without comparable grids has no transport result.
+**Release sweep & follow-up screen.** The pinned supplement (`observations.json`) lists 21 public records: 9 passed their full checks, 1 passed a structure check only, 1 gave the finding in Zenodo 4773599, 9 had no comparable grids and 1 was excluded because it states no licence. During the event, a follow-up screen examined 19 additional CC BY 4.0 Zenodo records (bringing the total to 40 screened records): 2 additional records released directly comparable 1D+2D probability grids — SK+T2K joint neutrino oscillation histograms (Zenodo 12702685, certified small systematic residue `≤ 0.0161%` across 120 pairs, verified by two independent solvers, cause unknown) and Planck `w0–wa` weighted histograms (Zenodo 23129899, pass `≤ 5.1 × 10⁻¹³`). A record without comparable grids has no transport result.
 
 The [source list](REFERENCES.md) identifies the publications and data licences. The optional regression suite reads eight separately pinned records from `STARCREAM_EVIDENCE_DIR`. These files stay outside the site.
 

@@ -169,10 +169,14 @@ function research(input: FrameInput): HTMLElement[] {
       const panel = section("The two mass tables",
         "Blue glass shows the 1D mass table (pdf_M1). Gold glass shows the marginal from the 2D table (pdf2D_M2M1). After a repair step, gold shows the reconstructed table.",
         "Each blade is one bin. A closed cell includes the two midpoints next to its bin. Only cells that touch can exchange weight. The motion switch shows those limits. Both checks always use them.",
-        "At the released cut, bins 233–457 can send weight only to bins 232–458. The excess sets a lower bound on the unmatched weight.",
-        "The minimum for a common mixture of three timing models uses bins 229–457 and 228–458. DMX3.0 attains that minimum.",
+        "At the released cut, bins 233–457 (2.0735–2.4327 M☉) can send weight only to bins 232–458. The excess sets a lower bound on the unmatched weight.",
+        "The minimum for a common mixture of three timing models uses bins 229–457 (2.0671–2.4327 M☉) and 228–458. DMX3.0 attains that minimum.",
+        "Public PSRpy code (compute_Shapiro_pdfs.py, line 943, committed 25 March 2021) resamples each M2 row with half-open np.arange, leaving the highest occupied M1 bin at zero after density averaging on line 909. Replaying this path reproduces the released GLS pdf2D_M2M1 planes to TV ≤ 5.7 × 10⁻¹⁷ (archive dict keys differ, so an unpublished post-processing step also ran).",
+        "Across all 96 archive pairs (8 files × 12 pairs), 67 have exact 0% unmatched weight, including pdf_M1 vs pdf2D_M1COSI (TV ≤ 3.4 × 10⁻¹⁶). Riley (2021) and Salmi (2024) used moments matching that consistent plane; Miller (2021) and Dittmann (2024) used independent Gaussian priors. The defect is a latent archive risk, not a known downstream radius error.",
         PULSAR_TAIL);
-      const sources = section("Source",attribution.creator,link(attribution.title,attribution.source),attribution.license,
+      const sources = section("Source",attribution.creator,link(attribution.title,attribution.source),
+        link("PSRpy · compute_Shapiro_pdfs.py (lines 909–950)","https://github.com/emmanuelfonseca/PSRpy/blob/346496dc81fd/PSRpy/bin/compute_Shapiro_pdfs.py"),
+        attribution.license,
         "Starcream summed and normalized the tables, reconstructed two transfers and compared the weights. The original archives are unchanged.");
       return [panel,sources];
     }
@@ -282,6 +286,45 @@ export function proofPage(host: HTMLElement, store: AppStore, input: FrameInput,
   }
 }
 
+const ARCHIVE_MATRIX: readonly [string, string, string, string, string][] = [
+  ["ModelAveraged", "4.16%", "4.52%", "0.034%", "0% (9/9)"],
+  ["DMX3.0", "3.63%", "3.94%", "0.035%", "0% (9/9)"],
+  ["DMX6.5", "5.16%", "5.61%", "0.044%", "0% (9/9)"],
+  ["DMXhybrid", "3.82%", "4.11%", "0.023%", "0% (8/9)*"],
+];
+
+function matrixTable() {
+  const table = document.createElement("table");
+  table.className = "matrix-table";
+  const head = document.createElement("thead");
+  const hrow = document.createElement("tr");
+  for (const col of ["GLS archive", "M1/M2M1", "M2/M2M1", "M1/DIST", "Other 9"]) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = col;
+    hrow.append(th);
+  }
+  head.append(hrow);
+  const body = document.createElement("tbody");
+  for (const [name, m1, m2, dist, rest] of ARCHIVE_MATRIX) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = name;
+    tr.append(th);
+    const cells: [string, string][] = [[m1, "large"], [m2, "large"], [dist, "small"], [rest, "zero"]];
+    for (const [text, tier] of cells) {
+      const td = document.createElement("td");
+      td.dataset.tier = tier;
+      td.textContent = text;
+      tr.append(td);
+    }
+    body.append(tr);
+  }
+  table.append(head, body);
+  return table;
+}
+
 export function sweepPage(host: HTMLElement, input: FrameInput) {
   if (!input.observations) {
     host.append(label("p","The pinned sweep record is unavailable."));
@@ -297,20 +340,37 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
   const noGls = m2.filter(m=>m.archive.includes(".noGLS.") && m.enclosure[0]>0).length;
   const average = m2.find(r=>r.archive.endsWith("6620.ModelAveraged.npz"))!;
   const share = (average.enclosure[0]/1e10).toFixed(2);
+  const matrix = section("Archive consistency matrix (96 pairs)",
+    "Offline exact-rational audit across all 8 files × 12 1D-vs-2D pairs in Zenodo 4773599: 67 of 96 pairs are exact 0% (including pdf_M1 vs pdf2D_M1COSI to TV ≤ 3.4 × 10⁻¹⁶). Only pdf2D_M2M1 has the 3.0–5.6% defect.",
+    matrixTable(),
+    "*DMXhybrid pdf_COSI vs pdf2D_DISTCOSI has 2.1 × 10⁻⁸% residue. The 4 exploratory noGLS archives show the same pattern: 3.01–4.33% on M1 and 3.20–4.64% on M2. Colour tiers (0%, <1%, ≥1%) are display groupings, not scientific limits.");
+  const cause = section("Public code cause & latent exposure",
+    "In public PSRpy (compute_Shapiro_pdfs.py, line 943, already present on 25 March 2021 before the 19 May 2021 Zenodo release), each M2 row is resampled with half-open np.arange(min_m1_slice, max_m1_slice, step), leaving the highest occupied M1 bin at zero after density averaging on line 909. Replaying this path on pdf2D_M2COSI reproduces the released GLS pdf2D_M2M1 planes to TV ≤ 5.7 × 10⁻¹⁷, and all 6 per-model peaks equal 0.5 (line 950). Archive keys omit script metadata, so an unpublished post-processing step also ran.",
+    "The Zenodo README states the GLS grids were supplied to external collaborators for radius analysis. Checking four NICER radius papers (Riley 2021, Miller 2021, Salmi 2024, Dittmann 2024) shows none used pdf2D_M2M1: Riley 2021 and Salmi 2024 match the moments of consistent pdf2D_M1COSI (0% unmatched), while Miller 2021 and Dittmann 2024 used independent Gaussian priors. With 1 version since 6 July 2021, no erratum and 1,637 unique downloads (1,727 fetches), the risk is latent for future reuse.",
+    link("PSRpy · compute_Shapiro_pdfs.py (lines 909–950)","https://github.com/emmanuelfonseca/PSRpy/blob/346496dc81fd/PSRpy/bin/compute_Shapiro_pdfs.py"),
+    link("Fonseca et al. (2021) · Zenodo 4773599 · CC BY 4.0","https://zenodo.org/records/4773599"));
+  const screen = section("40-record Zenodo prevalence screen",
+    "Combining the 21 pinned records below with 19 follow-up CC BY 4.0 astronomy, cosmology and neutrino archives gives 40 screened records. Only 3 release directly comparable paired 1D + 2D probability tables:",
+    reading("Zenodo 4773599 · PSR J0740+6620","3.0–5.6% (material)"),
+    reading("Zenodo 12702685 · SK+T2K (120 pairs)","≤ 0.0161% (small residue)"),
+    reading("Zenodo 23129899 · Planck w–wa","≤ 5.1 × 10⁻¹³ (pass)"),
+    "The SK+T2K residue was confirmed by two independent exact solvers (cause unknown; 187× smaller than PSR J0740). With K = 3 comparable archives, prevalence across all of science remains unmeasured.",
+    link("SK+T2K joint oscillation release · Zenodo 12702685","https://zenodo.org/records/12702685"),
+    link("Planck w–wa release · Zenodo 23129899","https://zenodo.org/records/23129899"));
   const lead = section("The companion mass",
-    "The offline sweep checked the M2 marginal of the two-mass table against the released M2 distribution.",
+    "The pinned offline sweep checked the M2 marginal of the two-mass table against the released M2 distribution.",
     `About ${share}% cannot match in ModelAveraged. All ${noGls} noGLS archives also have unmatched weight.`,
     "The independent maximum-flow calculation returned the same rational result. The browser checks the summary file digest.",
     link("Fonseca et al. (2021) · Zenodo 4773599 · CC BY 4.0","https://zenodo.org/records/4773599"));
   lead.append(label("p","Unmatched share in units of 10⁻¹²"));
   for (const sample of m2) lead.append(reading(sample.archive.replace("gridPDFs.J0740+6620.","").replace(".npz",""),"["+sample.enclosure.join(", ")+"]"));
-  const list = section("Public releases",
-    `The sweep examined ${records.length} public records: ${full} full passes, ${structure} structure-only pass, ${findings} finding (Zenodo 4773599), ${noGrids} without comparable grids and ${excluded} excluded for a missing licence. The records include NICER, NANOGrav, GWTC-3 and equation-of-state data.`,
+  const list = section("Pinned release sweep (21 records)",
+    `The pinned sweep examined ${records.length} public records: ${full} full passes, ${structure} structure-only pass, ${findings} finding (Zenodo 4773599), ${noGrids} without comparable grids and ${excluded} excluded for a missing licence. The records include NICER, NANOGrav, GWTC-3 and equation-of-state data.`,
     "A release without comparable grids has no transport result.");
   for (const row of records) {
     const item = label("div","","record-row");
     item.append(label("strong",row.status),link(String(row.id)+" · "+row.title,"https://zenodo.org/records/"+row.id));
     list.append(item);
   }
-  host.append(lead,list,reading("Source SHA-256",input.observations.sha256["sweep_summary.json"]!));
+  host.append(matrix,cause,screen,lead,list,reading("Source SHA-256",input.observations.sha256["sweep_summary.json"]!));
 }
