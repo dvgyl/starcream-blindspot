@@ -71,7 +71,7 @@ export function readout(input: FrameInput): Readout {
   const floored = amount.replace(/^(\d+\.\d\d).*$/, "$1");
   const value = result.verdict === "excluded" && floored === "0.00" ? "<0.01%" : floored + "%";
   const note = !pulsar || i.common ? "" : !tables && app.pulsarStage === "keep-dropped-bin"
-    ? "Bins restored · 0.72% still cannot match · gold excess above 2.08 M☉ disappears (0.08 pp below 1D)"
+    ? "Bins restored · 0.72% still cannot match · excess above 2.08 M☉ disappears"
     : !tables && app.pulsarStage === "mass-transfer"
     ? "Weight preserved · 0% unmatched · both tables agree"
     : "Above 2.08 M☉: 1D 49.73–50.66% vs 2D 54.57–55.71% (gap ≥ 3.91 pp)";
