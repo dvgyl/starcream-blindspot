@@ -150,7 +150,7 @@ function readiness(input: FrameInput) {
     : v?.status === "failed" ? "The check failed."
     : v?.status === "done" ? v.engines?.consensus === "mismatch" ? "The checks disagree." : "Only one check ran."
     : !input.view && !el("notice").hidden ? el("notice").textContent! : "Checking the numbers in this browser…");
-  text(el("first-result"), released ? "PSR J0740+6620 · Tables archived on Zenodo in 2021 · " : "");
+  text(el("first-result"), released ? "Check that an archive's tables agree before reusing them · Zenodo 4773599 · " : "");
 }
 
 const game = journey(store, sound, {

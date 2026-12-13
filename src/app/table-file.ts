@@ -51,8 +51,8 @@ export function prepareTable(name: string, bytes: Uint8Array, format: "csv" | "j
 export function prepareCsv(name: string, bytes: Uint8Array, options: UserTablesOptions, info: TableInfo, matrixMode = false) {
   const data = parseCsv(decodeUtf8Strict(bytes,MAX_USER_TABLE_BYTES));
   const numericHeader = data.header.slice(1).every(h => h && Number.isFinite(Number(h)));
-  if (options.matrix === undefined && (matrixMode && data.header.length > 2 ||
-      numericHeader && (!data.header[0] || data.header.length >= 4))) {
+  const yCorner = !data.header[0] || /^(y|row|rows|y[_ -]?axis|y[_ -]?grid)$/i.test(data.header[0].trim());
+  if (options.matrix === undefined && (matrixMode && data.header.length > 2 || numericHeader && yCorner)) {
     info.matrixFirst = true;
     throw new Error("Add the matching 1D table with X and weight columns.");
   }

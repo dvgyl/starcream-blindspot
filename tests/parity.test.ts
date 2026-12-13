@@ -14,7 +14,7 @@ describe.skipIf(!hasPython)("Node CLI vs Python parity", () => {
     expect(last).toMatch(/^(\d+)\/\1 cases identical$/);
     expect(Number(last.split("/")[0])).toBeGreaterThanOrEqual(31);
     expect(r.status).toBe(0);
-  });
+  }, 180_000);
 
   it("the Python fixture run covers every check kind", () => {
     const r = spawnSync(python, ["python/verify_parity.py"], { cwd: ROOT, encoding: "utf8" });

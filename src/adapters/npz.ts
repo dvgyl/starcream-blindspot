@@ -1,6 +1,6 @@
 import { MAX_TRANSPORT_NODES } from "../checks/transport.ts";
 import { binary64ToRational } from "../exact/ieee754.ts";
-import { fromInteger, sum, toFractionString, ZERO } from "../exact/rational.ts";
+import { add, div, fromInteger, sum, toFractionString, ZERO } from "../exact/rational.ts";
 
 export const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -125,27 +125,35 @@ function gridLiterals(r: Reader, save: (name: string, a: ArrayData) => void) {
   let key = "", order: boolean | undefined;
   let dimensions: number[] = [];
   let float64 = false;
+  const readUnicode = (name: string) => {
+    if (name === "f8") float64 = true;
+    else if (!["O8","|","<"].includes(name)) {
+      requireData(name.length <= 64 && /^[A-Za-z0-9_.+-]+$/.test(name));
+      // Metadata keys like 'PSR' are followed by a string value (e.g. 'J0740+6620'), not an array.
+      if (key === "PSR") {
+        key = "";
+        dimensions = [];
+        order = undefined;
+      } else {
+        key = name;
+        dimensions = [];
+        order = undefined;
+      }
+    }
+  };
   for (let count = 0; count < 10000; count++) {
     const op = r.byte();
     switch (op) {
       case 0x63: requireData(allowed.has(r.line()+" "+r.line()), "Unsupported pickle global."); break;
-      case 0x58: {
-        const name = r.text(r.u32());
-        if (name === "f8") float64 = true;
-        else if (!["O8","|","<"].includes(name)) {
-          requireData(/^[A-Za-z0-9_]+$/.test(name));
-          key = name;
-          dimensions = [];
-          order = undefined;
-        }
-        break;
-      }
+      case 0x58: readUnicode(r.text(r.u32())); break;
+      case 0x8c: readUnicode(r.text(r.byte())); break;
       case 0x4d: dimensions.push(r.u16()); break;
       case 0x88: case 0x89: order = op === 0x88; break;
       case 0x42: {
-        requireData(key && float64 && order !== undefined && dimensions.length >= 1 && dimensions.length <= 2);
-        requireData(dimensions.every(n => n === 500), "Unexpected pulsar grid dimensions.");
         const raw = r.take(r.u32());
+        if (!key || !float64 || order === undefined || !dimensions.length) break;
+        requireData(dimensions.length >= 1 && dimensions.length <= 2);
+        requireData(dimensions.every(n => n === 500), "Unexpected pulsar grid dimensions.");
         requireData(raw.length === 8 * 500 ** dimensions.length);
         save(key, { shape: dimensions, fortran: order, values: numbers(raw, "<f8") });
         key = "";
@@ -153,7 +161,7 @@ function gridLiterals(r: Reader, save: (name: string, a: ArrayData) => void) {
       }
       case 0x43: r.take(r.byte()); break;
       case 0x47: r.take(8); break;
-      case 0x4a: r.take(4); break;
+      case 0x4a: case 0x72: case 0x6a: r.take(4); break;
       case 0x4b: case 0x71: case 0x68: r.take(1); break;
       case 0x28: case 0x29: case 0x4e: case 0x52: case 0x5d: case 0x61: case 0x62:
       case 0x65: case 0x74: case 0x75: case 0x7d: case 0x85: case 0x86: case 0x87: break;
@@ -210,8 +218,11 @@ export interface NpzPair {
   pulsar: boolean;
 }
 
-function increasing(values: ArrayData["values"]) {
-  if (values.length > MAX_TRANSPORT_NODES) return false;
+const COORD_NAME = /^(x|y|z|grid|axis(_?[xyz0-9]+)?|grid_?[xyz0-9]+|[xyz]_?(grid|bins|edges|centers?|centres?)|edges(_?[xyz0-9]+)?|bins(_?[xyz0-9]+)?|bin_edges(_?[xyz0-9]+)?)$/i;
+const PRIMARY_GRID = /^(x|grid|axis_x|grid_x|x_grid|xedges|x_edges|xbins|x_bins|bin_edges|edges|edges_x)$/i;
+
+function increasing(values: ArrayData["values"], limit = MAX_TRANSPORT_NODES) {
+  if (values.length > limit) return false;
   for (let i = 0; i < values.length; ++i) {
     const n = values[i]!;
     if (typeof n === "number" && !Number.isFinite(n)) return false;
@@ -220,7 +231,9 @@ function increasing(values: ArrayData["values"]) {
   return true;
 }
 
-function findPairs(arrays: Map<string,ArrayData>) {
+const TWO = fromInteger(2n);
+
+function findPairs(arrays: Map<string,ArrayData>, midpoints: Map<string,string[]>) {
   const vectors = [...arrays.keys()].filter(k => arrays.get(k)!.shape.length === 1);
   const matrices = [...arrays.keys()].filter(k => arrays.get(k)!.shape.length === 2);
   const pairs: NpzPair[] = [];
@@ -240,18 +253,40 @@ function findPairs(arrays: Map<string,ArrayData>) {
   }
   if (pairs.length) return pairs;
 
+  // Synthesize exact rational bin centers from strictly increasing (n + 1) edge vectors (e.g. np.histogram2d).
+  const EDGE_NAME = /(^|_)(edges?|bins?)(_|$)|^[xyz](edges|bins)$/i;
+  const targetSizes = new Set<number>();
+  for (const b of matrices) for (const d of arrays.get(b)!.shape) targetSizes.add(d);
+  for (const k of vectors) if (!COORD_NAME.test(k)) targetSizes.add(arrays.get(k)!.values.length);
+  const edgeGrids = new Map<string,number>();
+  for (const k of vectors) {
+    const vals = arrays.get(k)!.values;
+    const n = vals.length - 1;
+    const matchesWeightLength = vectors.some(v => v !== k && !COORD_NAME.test(v) && arrays.get(v)!.values.length === vals.length);
+    if (n >= 2 && targetSizes.has(n) && increasing(vals, MAX_TRANSPORT_NODES + 1) &&
+        (EDGE_NAME.test(k) || !matchesWeightLength)) {
+      edgeGrids.set(k, n);
+      midpoints.set(k, Array.from({length:n}, (_,i) => toFractionString(div(add(exact(vals[i]!), exact(vals[i+1]!)), TWO))));
+    }
+  }
+
   // A single weight vector needs no explicit grid for an index comparison.
+  const nonCoordVectors = vectors.filter(k => !COORD_NAME.test(k) && !edgeGrids.has(k));
   if (vectors.length === 1 && matrices.length) {
     const n = arrays.get(vectors[0]!)!.values.length;
     requireData(n <= MAX_TRANSPORT_NODES);
     arrays.set("",{shape:[n],fortran:false,values:Float64Array.from({length:n},(_,i)=>i)});
   }
-  const grids = vectors.length === 1 ? [""] : vectors.filter(k => increasing(arrays.get(k)!.values));
-  const named = grids.filter(k => /^(x|grid|axis_x|grid_x|x_grid)$/i.test(k));
+  const gridLen = (k: string) => edgeGrids.get(k) ?? arrays.get(k)!.values.length;
+  const centerGrids = vectors.length === 1 ? [""] : vectors.filter(k => !edgeGrids.has(k) && increasing(arrays.get(k)!.values));
+  const grids = [...centerGrids, ...edgeGrids.keys()];
+  const named = grids.filter(k => PRIMARY_GRID.test(k));
+  const coordGrids = new Set(grids.filter(k => COORD_NAME.test(k) || edgeGrids.has(k)));
+  const isWeight = (k: string) => !coordGrids.has(k) || nonCoordVectors.length === 0;
   for (const x of grids) {
-    const n = arrays.get(x)!.values.length;
-    if (!named.includes(x) && named.some(k => arrays.get(k)!.values.length === n)) continue;
-    const weights = vectors.filter(k => k !== x && !named.includes(k) && arrays.get(k)!.values.length === n);
+    const n = gridLen(x);
+    if (!named.includes(x) && !coordGrids.has(x) && named.some(k => gridLen(k) === n)) continue;
+    const weights = vectors.filter(k => k !== x && isWeight(k) && arrays.get(k)!.values.length === n);
     for (const [i,a] of weights.entries()) {
       for (const b of matrices) {
         const [rows,cols] = arrays.get(b)!.shape;
@@ -294,11 +329,12 @@ function marginal(joint: ArrayData, axis: MatrixAxis) {
 
 export async function readNpz(bytes: Uint8Array) {
   const arrays = new Map<string,ArrayData>();
+  const midpoints = new Map<string,string[]>();
   for await (const {name,data} of members(bytes)) numpy(name,data,(key,a) => {
     requireData(key && !arrays.has(key), "Empty or duplicate array name.");
     arrays.set(key,a);
   });
-  const pairs = findPairs(arrays);
+  const pairs = findPairs(arrays, midpoints);
   // A multi-vector audit can reuse the same marginal for several comparisons.
   const sums = new Map<string,string[]>();
   function column(name: string, axis: MatrixAxis | "vector") {
@@ -319,10 +355,13 @@ export async function readNpz(bytes: Uint8Array) {
     const axis = pair.axis === "choose" ? choice : pair.axis;
     requireData(axis, "Choose the matrix axis for X.");
     const {x,a,b,pulsar} = pair;
-    const grid = arrays.get(x)!.values;
+    const gridValues = midpoints.get(x) ?? (() => {
+      const grid = arrays.get(x)!.values;
+      return Array.from({length:grid.length},(_,i) => toFractionString(exact(grid[i]!)));
+    })();
     const suffix = axis === "vector" ? "" : axis === "rows" ? " (row sums)" : " (column sums)";
     return {
-      x: Array.from({length:grid.length},(_,i) => toFractionString(exact(grid[i]!))),
+      x: gridValues,
       a: column(a,"vector"), b: column(b,axis),
       labels: [a,b+suffix], scope: "weights as given",
       unit: !x ? "zero-based index" : pulsar && (x === "M1" || x === "M2") ? "solar mass" : "",

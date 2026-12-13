@@ -78,7 +78,7 @@ export function headline(input: FrameInput) {
   const pulsar = app.chamber === "pulsar";
   control("open-sweep").hidden = !pulsar;
   text(el("source-line"),pulsar ? r.context : "");
-  text(el("excess"),pulsar && !i.common && app.pulsarStage === "official" && r.legend ? "Excess across 2.07–2.43 M☉ · bins 233–457" : "");
+  massText(el("excess"),pulsar && !i.common && app.pulsarStage === "official" && r.legend ? "Excess across 2.07–2.43 M☉ · bins 233–457" : "");
   const audit = app.verdicts[app.tampered ? "fixture" : slot];
   const status = audit?.status !== "done" ? audit?.status === "failed" ? "Check failed" : "Checking…"
     : audit.engines?.consensus === "matched" ? "TS BigInt + Rust WASM · ✓ Engines agree"

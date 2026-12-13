@@ -13,7 +13,7 @@ export const tasks = [
   ["Restore the missing bins", "0.72% still has no match", "Use the right arrow to restore the bins.", "step-next"],
   ["Keep all the weight", "The gap closed to 0%", "Advance the repair lever one more step.", "step-next"],
   ["Change one proof digit", "Short by 1 unit", "Turn the brass wheel. It changes the stored cut only.", "edit-shortcut"],
-  ["Check a table at a threshold", "Threshold checked", "Open Check CSV. Try the 3-row hand check or enter a threshold for your own table. Close the panel to continue.", "check-csv"],
+  ["Check a table at a threshold", "Threshold checked", "Open Check table. Try the 3-row hand check or enter a threshold for your own table. Close the panel to continue.", "check-csv"],
   ["Move one gold unit", "All units fit", "Pick a gold unit. Move it to another column. Each blue unit can reach its own column or either neighbour.", "tokens"],
   ["Balance both ends", "Both ends fit", "Each blue unit needs one gold unit in the same column or a neighbouring column.", "tokens"],
   ["Match every blue unit", "All units fit", "Gold can move anywhere. Each blue unit can only reach one column to either side.", "tokens"],

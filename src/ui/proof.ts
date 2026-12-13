@@ -119,7 +119,12 @@ export function refereeReport(v: Checked, digests: readonly string[] = [], conte
   return [
     "## Starcream referee report",
     "**Verdict** "+VERDICT_LABELS[r.verdict]+". "+r.headline,
-    ...(fraction ? ["Exact share that cannot match: "+toFractionString(mul(parseFractionString(fraction),fromInteger(100n)))+"%."] : []),
+    ...(fraction ? [(() => {
+      const pct = toFractionString(mul(parseFractionString(fraction),fromInteger(100n)));
+      return pct.length <= 48
+        ? "Exact share that cannot match: "+pct+"%."
+        : "Lower bound on share that cannot match: ≥ "+(r.display.unmatched_percent_lower ?? "0")+"% (exact rational recorded in `starcream-transport.json`).";
+    })()] : []),
     ...thresholdSummary(r.values,labels), agreement,
     ...digests.map((hash,i) => "Input "+(i+1)+" SHA-256: `"+hash+"`"),
     "Canonical input SHA-256: `"+r.payloadDigest+"`",
@@ -175,8 +180,8 @@ function pulsarReplay() {
     "PSRpy assigns SDpdfs['pdf_M1'] = pdf_M1_m1cosi. The author describes M1 as “less smeared out in this space”. The 0% mismatch between pdf_M1 and pdf2D_M1COSI follows by construction. It provides no independent confirmation.",
     "The archive also contains pdf2D_M2M1. The README gives no warning about the difference. It tells users to run read_data.py, which is missing from all 17 files in Zenodo 4773599.",
     "The 25 March 2021 code predates the 19 May release. Line 881 averages densities with np.mean. Line 914 computes n_steps but never uses it. The half-open np.arange on line 915 omits the highest occupied M1 bin in each M2 row. Line 922 scales the peak with * 0.5.",
-    "In the replay, this off-by-one error removes 10.3–18.3% of slice weight before normalization. Restoring the bin reduces the mismatch from 4.16% to 0.72%. The omitted bin explains most of the gap, beyond any smearing.",
-    "The replay reproduces the released GLS pdf2D_M2M1 tables within 5.7 × 10⁻¹⁷ in total variation. The archive lacks some metadata from the script. The replay cannot identify the exact production code.",
+    "In the replay, this off-by-one defect omits 10.3–18.3% of pre-normalization grid weight (not probability lost directly, because each model is renormalized). Restoring the omitted bins reduces the mismatch from 4.16% to 0.72%, and conserving weight brings it to 0%.",
+    "The replay reproduces the released GLS pdf2D_M2M1 tables within 5.7 × 10⁻¹⁷ in total variation. All 6 per-model files contain the script's metadata keys (PSR, massfunc, bestfit_*) in the exact order written by compute_Shapiro_pdfs.py (lines 1079–1133) and peak at exact 0.5; only the two ModelAveraged files omit them because they were produced by Bayesian model averaging.",
     link("PSRpy · compute_Shapiro_pdfs.py · f75f22fd71bb · lines 881–922",source("f75f22fd71bb","881-L922")),
     link("25 March 2021 · pdf_M1 assignment · line 1080",source("f75f22fd71bb","1080")),
     link("6 June 2025 · 346496dc81fd · same pdf2D_M2M1 code · lines 895–960",source("346496dc81fd","895-L960")),
@@ -193,7 +198,7 @@ function research(input: FrameInput): HTMLElement[] {
       const panel = section("The two mass tables",
         "Blue glass shows the 1D mass table (pdf_M1). Gold glass shows the marginal from the 2D table (pdf2D_M2M1). After a repair step, gold shows the reconstructed table.",
         "Each blade is one bin. A closed cell includes the two midpoints next to its bin. Only cells that touch can exchange weight. The motion switch shows those limits. Both checks always use them.",
-        "At the released cut, bins 233–457 (2.0735–2.4327 M☉) can send weight only to bins 232–458. The excess sets a lower bound on the unmatched weight.",
+        "At the released cut, bins 233–457 (2.0735–2.4327 M☉, 225 bins in pdf2D_M2M1) can send weight only to bins 232–458; the complementary Transport cut on pdf_M1 selects 177 source bins against 179 destinations and certifies the exact same 4.1623859519% lower bound.",
         "The minimum for a common mixture of three timing models uses bins 229–457 (2.0671–2.4327 M☉) and 228–458. DMX3.0 attains that minimum.",
         ...pulsarReplay(),
         "In the offline audit, 67 of 96 pairs matched exactly. The four radius studies that we checked give no evidence of a radius error from this table.",
@@ -397,7 +402,7 @@ export function sweepPage(host: HTMLElement, input: FrameInput) {
     list.append(item);
   }
   const offline = label("section","");
-  offline.append(label("h3","Offline audit summary (reproducible via scripts and --audit-npz)"),
-    label("p","Run pnpm verify --audit-npz FILE.npz for each archive to check its table pairs."),matrix,cause,screen);
+  offline.append(label("h3","Offline audit summary"),
+    label("p","Run pnpm verify --audit-npz FILE.npz on any of the 8 Zenodo 4773599 archives (or your own .npz) to reproduce its consistency matrix."),matrix,cause,screen);
   host.append(offline,lead,list);
 }

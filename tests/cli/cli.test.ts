@@ -43,6 +43,22 @@ describe("CLI", () => {
     } finally { rmSync(dir,{recursive:true,force:true}); }
   });
 
+  it("formats tiny nonzero gaps without displaying 0.0000000000% and audits 1D-only NPZ archives", () => {
+    const dir = mkdtempSync(join(tmpdir(),"starcream-tiny-"));
+    try {
+      const path = join(dir,"tiny.npz");
+      const big = 2n ** 60n;
+      writeFileSync(path,zip({
+        x:npy("3,",[0,1,2]),
+        a:npy("3,",[big,0n,1n],false,"<u8"),
+        b:npy("3,",[big+1n,0n,0n],false,"<u8"),
+      }));
+      const md = cli("--audit-npz",path);
+      expect(md.code).toBe(0);
+      expect(md.stdout).toContain("excluded | > 0 (< 10^-10%)");
+    } finally { rmSync(dir,{recursive:true,force:true}); }
+  });
+
   it("exit 0 for a verdict, with canonical JSON on stdout", () => {
     const r = cli("--parity", join(PARITY_DIR, "transport-deficit.json"));
     expect(r.code).toBe(0);

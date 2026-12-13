@@ -21,11 +21,15 @@ describe("local table audit", () => {
   it.each(['"1,1,2','1,2,"3"more','1,2,3,4','1,"",3'])("rejects invalid fields in %s",line => {
     expect(()=>csv("x,A,B\n"+line)).toThrow();
   });
-  it("keeps the numeric series names in a three-column CSV", () => {
+  it("keeps the numeric series names in three- and four-column CSVs", () => {
     const text = utf8("x,2020,2021\n1,3,0\n2,0,1\n3,1,3");
     const result = prepareCsv("years.csv",text,{},{});
     expect(result.view.labels).toEqual(["2020","2021"]);
+    const four = utf8("x,2020,2021,2022\n1,3,0,1\n2,0,1,2\n3,1,3,0");
+    const multi = prepareCsv("years4.csv",four,{},{});
+    expect(multi.view.labels).toEqual(["2020","2021"]);
     expect(()=>prepareCsv("years.csv",text,{}, {},true)).toThrow(/matching 1D/);
+    expect(()=>prepareCsv("mat.csv",utf8(",1,2,3\n0,1,0,0\n1,0,1,0"),{},{})).toThrow(/matching 1D/);
   });
   it("offers numeric columns and uses each selected column exactly once", () => {
     const text = "id,other,X,A,B\nred,8,1,0,2\nblue,9,2,1,0";
@@ -127,6 +131,40 @@ describe("NPZ literal arrays", () => {
     expect(archive.payload(0).b).toEqual(["1","3"]);
     expect(archive.payload(1).thresholds).toEqual([]);
     expect(archive.payload(2).b).toEqual(["3","1"]);
+  });
+  it("reads per-model pulsar pickle metadata (PSR string with +, BINFLOAT, LONG_BINPUT) without executing code", async () => {
+    const grid = Buffer.alloc(500*8);
+    for (let i = 0; i < 500; ++i) grid.writeDoubleLE(i+1,i*8);
+    const binStr = (s: string) => {
+      const b = Buffer.from(s,"utf8");
+      const h = Buffer.alloc(5);
+      h[0] = 0x58; h.writeUInt32LE(b.length,1);
+      return Buffer.concat([h,b]);
+    };
+    const obj = Buffer.concat([npy("",[],false,"|O"),Buffer.from([128,3]),
+      Buffer.from("cnumpy.core.multiarray\n_reconstruct\ncnumpy.core.multiarray\nscalar\n"),
+      binStr("PSR"), binStr("J0740+6620"),
+      binStr("massfunc"), Buffer.from([0x47,0,0,0,0,0,0,0,0]),
+      Buffer.from([0x72,1,0,0,0,0x6a,1,0,0,0]),
+      binStr("M1"), Buffer.from([0x4d,244,1]), binStr("f8"), Buffer.from([0x89,0x42,160,15,0,0]),
+      grid, Buffer.from(".")]);
+    const weights = npy("500,",Array(500).fill(1));
+    const result = await npzPayload(zip({grid_PDF_data:obj,a:weights,b:weights}));
+    expect(result.x[0]).toBe("1");
+    expect(result.x[499]).toBe("500");
+  });
+  it("supports np.histogram2d n+1 bin-edge vectors and never treats coordinate grids as weights", async () => {
+    const H = npy("4, 4",[1,0,0,0, 0,2,0,0, 0,0,3,0, 0,0,0,4]);
+    const h1d = npy("4,",[1,2,3,4]);
+    const xedges = npy("5,",[0,1,2,3,4]);
+    const yedges = npy("5,",[10,20,30,40,50]);
+    const edgeArchive = await readNpz(zip({H,h1d,xedges,yedges}));
+    expect(edgeArchive.pairs.every(p => p.a === "h1d" && p.b === "H")).toBe(true);
+    expect(edgeArchive.payload(0,"rows").x).toEqual(["1/2","3/2","5/2","7/2"]);
+    expect(check("transport",edgeArchive.payload(0,"rows")).verdict).toBe("fits");
+
+    const sq = await readNpz(zip({x:npy("4,",[0,1,2,3]),y:npy("4,",[10,20,30,40]),px:h1d,py:h1d,H}));
+    expect(sq.pairs.some(p => p.a === "y" || p.b === "y" || p.a === "x" || p.b === "x")).toBe(false);
   });
   it("rejects a bad checksum and an incompatible shape",async () => {
     const archive = zip({x,a,joint:npy("3, 3",Array(9).fill(1))});
